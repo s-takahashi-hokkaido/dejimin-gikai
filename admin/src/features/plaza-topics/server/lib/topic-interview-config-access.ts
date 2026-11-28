@@ -1,10 +1,10 @@
 import "server-only";
 import type { AdminUser } from "@/features/auth/server/lib/auth-server";
-import type { InterviewConfig } from "@/features/interview-config/shared/types";
 import {
   findInterviewConfigByTopicId,
   hasInterviewSessionsByConfigId,
 } from "@/features/interview-config/server/repositories/interview-config-repository";
+import type { InterviewConfig } from "@/features/interview-config/shared/types";
 import type { PlazaTopic } from "../../shared/types/plaza-topic";
 import { validateTopicInterviewConfigEdit } from "../../shared/utils/topic-interview-config";
 import { loadViewableTopic } from "../loaders/load-plaza-topics";

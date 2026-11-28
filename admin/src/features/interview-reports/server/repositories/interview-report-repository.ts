@@ -32,6 +32,27 @@ export async function findInterviewConfigIdBySubject(
   return data;
 }
 
+/** インタビュー設定が指す対象（議案か議題）の列を読む。無ければ null */
+export async function findInterviewConfigSubjectById(
+  configId: string
+): Promise<{
+  bill_id: string | null;
+  interview_topic_id: string | null;
+} | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_configs")
+    .select("bill_id, interview_topic_id")
+    .eq("id", configId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch interview config: ${error.message}`);
+  }
+
+  return data;
+}
+
 export async function findInterviewSessionsWithReport(
   configId: string,
   from: number,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  type BillForEval,
   buildEvalPrompt,
   extractEvalResults,
-  type BillForEval,
 } from "./auto-feature-evaluator";
 
 const sampleBill: BillForEval = {

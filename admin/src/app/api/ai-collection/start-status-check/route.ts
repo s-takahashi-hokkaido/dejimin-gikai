@@ -1,6 +1,4 @@
-import { requireAdmin } from "@/features/auth/server/lib/auth-server";
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
 import { getBillsInPeriod } from "@/features/ai-collection/server/loaders/get-bills-in-period";
 import { buildStatusCheckPrompt } from "@/features/ai-collection/server/utils/build-status-check-prompt";
 import {
@@ -19,6 +17,8 @@ import type {
   DraftBill,
   DraftFactionStance,
 } from "@/features/ai-collection/shared/types";
+import { requireAdmin } from "@/features/auth/server/lib/auth-server";
+import { env } from "@/lib/env";
 
 export async function POST(request: Request) {
   try {

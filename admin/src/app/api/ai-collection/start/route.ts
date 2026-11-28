@@ -1,8 +1,6 @@
-import { requireAdmin } from "@/features/auth/server/lib/auth-server";
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
-import { buildPrompt } from "@/features/ai-collection/server/utils/build-prompt";
 import { getExistingBillNumbers } from "@/features/ai-collection/server/loaders/get-existing-bill-names";
+import { buildPrompt } from "@/features/ai-collection/server/utils/build-prompt";
 import {
   ClaudeUsageLimitError,
   cleanupTempFile,
@@ -19,6 +17,8 @@ import type {
   DraftBill,
   DraftFactionStance,
 } from "@/features/ai-collection/shared/types";
+import { requireAdmin } from "@/features/auth/server/lib/auth-server";
+import { env } from "@/lib/env";
 
 export async function POST(request: Request) {
   try {
