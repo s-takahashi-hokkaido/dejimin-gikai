@@ -38,14 +38,15 @@ export function CloseTopicButton({ topicId, title }: CloseTopicButtonProps) {
       const result = await closeTopic({ id: topicId });
       if ("error" in result) {
         toast.error(result.error);
+        setIsSubmitting(false);
         return;
       }
+      // 成功したら、画面が更新されるまでボタンを押せないままにする（もう一度押して失敗を見せないため）
       toast.success("議題をクローズしました");
       router.refresh();
     } catch (error) {
       console.error("Close topic error:", error);
       toast.error("通信中にエラーが発生しました。もう一度お試しください");
-    } finally {
       setIsSubmitting(false);
     }
   }

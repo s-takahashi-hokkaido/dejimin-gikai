@@ -2,6 +2,7 @@ import "server-only";
 import { createAdminClient } from "@dejimin-gikai/supabase";
 import { createAuditedAdminClient } from "@/features/audit-logs/server/lib/create-audited-admin-client";
 import type { AuditActor } from "@/features/audit-logs/shared/utils/audit-actor";
+import { isDbRuleViolation } from "@/lib/utils/db-rule-violation";
 import { isUuid } from "@/lib/utils/is-uuid";
 import type {
   PlazaTopicRow,
@@ -16,12 +17,6 @@ import {
   type TopicActor,
 } from "../../shared/utils/topic-permissions";
 import type { NormalizedTopicInput } from "../../shared/utils/validate-topic-input";
-
-const UNIQUE_VIOLATION = "23505";
-const CHECK_VIOLATION = "23514";
-
-/** オープンは1人1つを守る部分ユニークインデックス（マイグレーション 20261112210000） */
-const ONE_OPEN_PER_AUTHOR_INDEX = "interview_topics_one_open_per_author";
 
 /** 作成者の現在のプロフィール（下書きの作成者の表示に使う） */
 const AUTHOR_SELECT =
@@ -112,7 +107,7 @@ export async function insertDraftTopic(
  *
  * 作成者と状態（下書き・オープン中）も条件に入れて書き込む。読んでから書くまでの間にクローズされた場合などに、
  * 書き込まずに false を返す（権限の判定は呼び出し側で先に行う）。
- * その間に回答が始まった場合は、DB のトリガー（guard_interview_topic_with_responses）が止めるので、これも false を返す。
+ * その間に回答が始まった場合は、DB のトリガー（guard_interview_topic_with_responses）が止め、その理由を投げる。
  */
 export async function updateOwnTopic(
   actor: AuditActor,
@@ -128,8 +123,8 @@ export async function updateOwnTopic(
     .in("status", TOPIC_MUTABLE_STATUSES)
     .select("id");
 
-  if (error?.code === CHECK_VIOLATION) {
-    return false;
+  if (isDbRuleViolation(error)) {
+    throw new Error(error.message, { cause: error });
   }
   if (error) {
     throw new Error(`Failed to update interview topic: ${error.message}`, {
@@ -142,7 +137,7 @@ export async function updateOwnTopic(
 /**
  * 自分の議題を消す（監査ログに実行者が残る）
  *
- * 更新と同じく、作成者と状態を条件に入れる。消せなければ false。回答が始まっていれば DB のトリガーが止める。
+ * 更新と同じく、作成者と状態を条件に入れる。消せなければ false。回答が始まっていれば DB のトリガーが止め、その理由を投げる。
  * 議題に紐づくインタビュー設定は、外部キーの on delete cascade で一緒に消える。
  */
 export async function deleteOwnTopic(
@@ -158,8 +153,8 @@ export async function deleteOwnTopic(
     .in("status", TOPIC_MUTABLE_STATUSES)
     .select("id");
 
-  if (error?.code === CHECK_VIOLATION) {
-    return false;
+  if (isDbRuleViolation(error)) {
+    throw new Error(error.message, { cause: error });
   }
   if (error) {
     throw new Error(`Failed to delete interview topic: ${error.message}`, {
@@ -188,20 +183,33 @@ export async function hasOpenTopicByAuthor(
   return (count ?? 0) > 0;
 }
 
-/** オープンの結果 */
-export type OpenTopicOutcome =
+/** オープンの結果（DB の関数 open_interview_topic の戻り値） */
+const OPEN_TOPIC_OUTCOMES = [
   /** オープンした */
-  | "opened"
+  "opened",
   /** 同じ作成者の別の議題が先にオープンした（同時に押した場合など） */
-  | "already_open"
-  /** 議題が無いか、下書きでなくなっていた */
-  | "not_updated";
+  "already_open",
+  /** 本文・テーマ・質問のどれかが無い（確かめた後に別の画面で消された場合など） */
+  "not_ready",
+  /** 議題が無いか、その人の下書きでなくなっていた */
+  "not_updated",
+] as const;
+
+export type OpenTopicOutcome = (typeof OPEN_TOPIC_OUTCOMES)[number];
+
+function isOpenTopicOutcome(value: unknown): value is OpenTopicOutcome {
+  return (
+    typeof value === "string" &&
+    (OPEN_TOPIC_OUTCOMES as readonly string[]).includes(value)
+  );
+}
 
 /**
  * 自分の下書きをオープンにする（監査ログに実行者が残る）
  *
- * 呼ぶ前に validateTopicOpen で「オープン中の議題が無いこと」も確かめるが、確かめてから書くまでの間に
- * 別の議題がオープンした場合は、部分ユニークインデックスの違反を already_open として返す。
+ * 呼ぶ前に validateTopicOpen で条件を確かめるが、確かめてから書くまでの間に別の議題がオープンしたり、
+ * 別の画面でテーマや質問が消されたりしうる。DB の関数 open_interview_topic が、議題と設定の行をロックしたまま
+ * 本文・テーマ・質問を確かめてから状態を変え、結果を返す。
  */
 export async function openOwnDraftTopic(
   actor: AuditActor,
@@ -209,26 +217,28 @@ export async function openOwnDraftTopic(
   record: TopicOpenRecord
 ): Promise<OpenTopicOutcome> {
   const supabase = createAuditedAdminClient(actor);
-  const { data, error } = await supabase
-    .from("interview_topics")
-    .update(record)
-    .eq("id", id)
-    .eq("author_user_id", actor.id)
-    .eq("status", "draft")
-    .select("id");
+  const { data, error } = await supabase.rpc("open_interview_topic", {
+    p_topic_id: id,
+    p_author_user_id: actor.id,
+    p_opened_at: record.opened_at,
+    p_closes_at: record.closes_at,
+    p_author_display_name: record.author_display_name,
+    p_author_role: record.author_role,
+    // 出馬者は会派を持たないので渡さない（関数の既定値 null になる）
+    ...(record.author_faction_name !== null && {
+      p_author_faction_name: record.author_faction_name,
+    }),
+  });
 
-  if (
-    error?.code === UNIQUE_VIOLATION &&
-    error.message.includes(ONE_OPEN_PER_AUTHOR_INDEX)
-  ) {
-    return "already_open";
-  }
   if (error) {
     throw new Error(`Failed to open interview topic: ${error.message}`, {
       cause: error,
     });
   }
-  return (data ?? []).length > 0 ? "opened" : "not_updated";
+  if (!isOpenTopicOutcome(data)) {
+    throw new Error(`Unexpected result of open_interview_topic: ${data}`);
+  }
+  return data;
 }
 
 /**

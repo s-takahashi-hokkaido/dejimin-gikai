@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import {
-  createInterviewQuestions,
-  deleteInterviewQuestionsByConfigId,
   ensureTopicInterviewConfigRecord,
+  replaceTopicInterviewQuestions,
 } from "@/features/interview-config/server/repositories/interview-config-repository";
 import {
   type InterviewQuestionsInput,
@@ -80,12 +79,11 @@ export async function saveTopicInterviewQuestions(input: {
         )
       ).id;
 
-    await deleteInterviewQuestionsByConfigId(configId);
-    if (parsed.data.length > 0) {
-      await createInterviewQuestions(
-        prepareQuestionsForInsert(parsed.data, configId)
-      );
-    }
+    // 1つのトランザクションで置き換える（途中で失敗しても、前の質問が残る）
+    await replaceTopicInterviewQuestions(
+      configId,
+      prepareQuestionsForInsert(parsed.data, configId)
+    );
 
     revalidatePath(`/plaza-topics/${access.topic.id}`);
     await invalidatePlazaWebCacheIfPublished(access.topic.status);

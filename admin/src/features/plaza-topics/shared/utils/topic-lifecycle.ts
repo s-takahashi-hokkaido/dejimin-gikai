@@ -42,6 +42,10 @@ export function requiresTopicBody(status: TopicStatus): boolean {
   return status !== "draft";
 }
 
+/** オープン中の議題がすでにあるときの理由（アプリでの判定と、DB で同時に止めたときの両方で使う） */
+export const TOPIC_ALREADY_OPEN_MESSAGE =
+  "すでにオープン中の議題があります。クローズしてから次の議題をオープンしてください";
+
 /** オープンの判定に使う、議題の外の情報 */
 export type TopicOpenContext = {
   /** 操作する人に、オープン中の議題がすでにあるか（1人1つ。設計思想 2-3） */
@@ -69,7 +73,7 @@ export function validateTopicOpen(
       : "この議題はすでにオープンしています";
   }
   if (hasOpenTopic) {
-    return "すでにオープン中の議題があります。クローズしてから次の議題をオープンしてください";
+    return TOPIC_ALREADY_OPEN_MESSAGE;
   }
   if (topic.bodyMd.trim() === "") {
     return "本文を書いてからオープンしてください";

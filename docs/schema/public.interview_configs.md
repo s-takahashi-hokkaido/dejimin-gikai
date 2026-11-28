@@ -45,6 +45,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | update_interview_configs_updated_at | CREATE TRIGGER update_interview_configs_updated_at BEFORE UPDATE ON public.interview_configs FOR EACH ROW EXECUTE FUNCTION update_updated_at_column() |
+| interview_configs_guard_topic_content | CREATE TRIGGER interview_configs_guard_topic_content BEFORE UPDATE ON public.interview_configs FOR EACH ROW WHEN (((old.interview_topic_id IS NOT NULL) AND ((to_jsonb(new.*) - 'updated_at'::text) IS DISTINCT FROM (to_jsonb(old.*) - 'updated_at'::text)))) EXECUTE FUNCTION guard_topic_interview_content() |
 
 ## Relations
 

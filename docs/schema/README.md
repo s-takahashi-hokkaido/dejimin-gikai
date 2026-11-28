@@ -63,6 +63,9 @@
 | public.guard_interview_topic_update | trigger |  | FUNCTION |
 | public.delete_draft_interview_topics_of_author | trigger |  | FUNCTION |
 | public.guard_interview_topic_with_responses | trigger |  | FUNCTION |
+| public.guard_topic_interview_content | trigger |  | FUNCTION |
+| public.replace_topic_interview_questions | void | p_config_id uuid, p_questions jsonb | FUNCTION |
+| public.open_interview_topic | text | p_topic_id uuid, p_author_user_id uuid, p_opened_at timestamp with time zone, p_closes_at timestamp with time zone, p_author_display_name text, p_author_role text, p_author_faction_name text DEFAULT NULL::text | FUNCTION |
 
 ## Enums
 
