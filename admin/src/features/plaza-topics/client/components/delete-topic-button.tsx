@@ -21,10 +21,16 @@ import { deleteTopic } from "../../server/actions/delete-topic";
 type DeleteTopicButtonProps = {
   topicId: string;
   title: string;
+  /** オープン中（来訪者に公開している）か */
+  isPublished?: boolean;
 };
 
 /** 議題の削除ボタン（確認ダイアログつき） */
-export function DeleteTopicButton({ topicId, title }: DeleteTopicButtonProps) {
+export function DeleteTopicButton({
+  topicId,
+  title,
+  isPublished = false,
+}: DeleteTopicButtonProps) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -66,6 +72,7 @@ export function DeleteTopicButton({ topicId, title }: DeleteTopicButtonProps) {
           <AlertDialogTitle>議題の削除</AlertDialogTitle>
           <AlertDialogDescription>
             「{title}」を削除しますか？元に戻せません。
+            {isPublished && "来訪者の画面からも消えます。"}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -4,7 +4,7 @@ import { describeTopicInterviewConfig } from "./describe-topic-interview-config"
 describe("describeTopicInterviewConfig", () => {
   it("設定が無ければ、オープンに質問が要ることを伝える", () => {
     expect(describeTopicInterviewConfig(null)).toBe(
-      "まだありません。オープンするには、インタビューの質問が必要です。"
+      "まだありません。オープンするには、テーマと質問が必要です。"
     );
   });
 

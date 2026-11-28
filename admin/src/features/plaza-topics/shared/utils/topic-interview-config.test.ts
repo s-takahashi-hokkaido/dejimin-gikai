@@ -8,6 +8,7 @@ import {
   TOPIC_INTERVIEW_THEME_MAX_LENGTH,
   TOPIC_INTERVIEW_THEMES_MAX,
   validateTopicInterviewConfigEdit,
+  validateTopicInterviewContent,
 } from "./topic-interview-config";
 import type { TopicActor } from "./topic-permissions";
 
@@ -172,20 +173,59 @@ describe("validateTopicInterviewConfigEdit", () => {
     ).toBe("自分の議題のインタビュー設定だけ変更できます");
   });
 
-  it.each([
-    "open",
-    "closed",
-  ] as const)("下書きでなければ変えられない: %s", (status) => {
+  it("回答が始まる前なら、オープン中の議題の設定も変えられる（機能設計 §2 の13）", () => {
     expect(
-      validateTopicInterviewConfigEdit(A, topicOf(A, status), noResponses)
-    ).toBe("下書きの議題のインタビュー設定だけ変更できます");
+      validateTopicInterviewConfigEdit(A, topicOf(A, "open"), noResponses)
+    ).toBeNull();
   });
 
-  it("回答が始まった議題の設定は変えられない", () => {
+  it("クローズした議題の設定は変えられない", () => {
     expect(
-      validateTopicInterviewConfigEdit(A, topicOf(A, "draft"), {
+      validateTopicInterviewConfigEdit(A, topicOf(A, "closed"), noResponses)
+    ).toBe("クローズした議題のインタビュー設定は変更できません");
+  });
+
+  it.each([
+    "draft",
+    "open",
+  ] as const)("回答が始まった議題の設定は変えられない: %s", (status) => {
+    expect(
+      validateTopicInterviewConfigEdit(A, topicOf(A, status), {
         hasResponses: true,
       })
     ).toBe("回答が始まった議題のインタビュー設定は変更できません");
+  });
+});
+
+describe("validateTopicInterviewContent", () => {
+  it("下書きは、テーマも質問も空で保存できる", () => {
+    expect(
+      validateTopicInterviewContent("draft", {
+        themesCount: 0,
+        questionsCount: 0,
+      })
+    ).toBeNull();
+  });
+
+  it("オープン中は、テーマを空にできない", () => {
+    expect(validateTopicInterviewContent("open", { themesCount: 0 })).toBe(
+      "オープン中の議題は、テーマを空にできません"
+    );
+    expect(
+      validateTopicInterviewContent("open", { themesCount: 1 })
+    ).toBeNull();
+  });
+
+  it("オープン中は、質問を空にできない", () => {
+    expect(validateTopicInterviewContent("open", { questionsCount: 0 })).toBe(
+      "オープン中の議題は、質問を空にできません"
+    );
+    expect(
+      validateTopicInterviewContent("open", { questionsCount: 3 })
+    ).toBeNull();
+  });
+
+  it("渡していない数は確かめない", () => {
+    expect(validateTopicInterviewContent("open", {})).toBeNull();
   });
 });

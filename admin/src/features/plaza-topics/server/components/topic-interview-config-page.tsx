@@ -11,7 +11,7 @@ import { authorizeTopicInterviewConfigEdit } from "../lib/topic-interview-config
 /**
  * 議題のインタビュー設定
  *
- * 見てはいけない議題は 404。見られても変えられない議題（ほかの人の議題・下書きでない議題・回答が始まった議題）は詳細へ戻す。
+ * 見てはいけない議題は 404。見られても変えられない議題（ほかの人の議題・クローズした議題・回答が始まった議題）は詳細へ戻す。
  * 保存の Server Action と AI 生成の API でも同じ判定をするので、ここは導線の整理のため。
  */
 export async function TopicInterviewConfigPage({

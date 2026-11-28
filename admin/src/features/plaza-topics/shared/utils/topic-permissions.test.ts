@@ -7,6 +7,7 @@ import {
   canViewTopic,
   isOwnTopic,
   type TopicActor,
+  validateTopicAuthor,
   validateTopicDeletion,
   validateTopicEdit,
 } from "./topic-permissions";
@@ -101,49 +102,95 @@ describe("canViewTopic", () => {
   });
 });
 
+const NO_RESPONSES = { hasResponses: false };
+const WITH_RESPONSES = { hasResponses: true };
+
 describe.each([
   ["編集", validateTopicEdit, canEditTopic],
   ["削除", validateTopicDeletion, canDeleteTopic],
 ] as const)("%s", (verb, validate, can) => {
-  it("作成者は自分の下書きを変えられる", () => {
+  it.each([
+    "draft",
+    "open",
+  ] as const)("作成者は、回答が始まる前なら自分の議題を変えられる: %s", (status) => {
     for (const author of [LEGISLATOR_A, CANDIDATE_C]) {
-      const topic = topicOf(author, "draft");
-      expect(validate(author, topic)).toBeNull();
-      expect(can(author, topic)).toBe(true);
+      const topic = topicOf(author, status);
+      expect(validate(author, topic, NO_RESPONSES)).toBeNull();
+      expect(can(author, topic, NO_RESPONSES)).toBe(true);
     }
   });
 
+  it.each([
+    "draft",
+    "open",
+  ] as const)("回答が始まった議題は、自分の議題でも変えられない（設計思想 2-7）: %s", (status) => {
+    const topic = topicOf(LEGISLATOR_A, status);
+    expect(validate(LEGISLATOR_A, topic, WITH_RESPONSES)).toBe(
+      `回答が始まった議題は${verb}できません`
+    );
+    expect(can(LEGISLATOR_A, topic, WITH_RESPONSES)).toBe(false);
+  });
+
+  it("クローズした議題は、回答が無くても変えられない", () => {
+    const topic = topicOf(LEGISLATOR_A, "closed");
+    expect(validate(LEGISLATOR_A, topic, NO_RESPONSES)).toBe(
+      `クローズした議題は${verb}できません`
+    );
+    expect(can(LEGISLATOR_A, topic, NO_RESPONSES)).toBe(false);
+  });
+
   it("ほかの人の議題は変えられない", () => {
-    const topic = topicOf(LEGISLATOR_A, "draft");
-    expect(validate(LEGISLATOR_B, topic)).toBe(`自分の議題だけ${verb}できます`);
-    expect(validate(CANDIDATE_C, topic)).toBe(`自分の議題だけ${verb}できます`);
-    expect(can(LEGISLATOR_B, topic)).toBe(false);
+    const topic = topicOf(LEGISLATOR_A, "open");
+    expect(validate(LEGISLATOR_B, topic, NO_RESPONSES)).toBe(
+      `自分の議題だけ${verb}できます`
+    );
+    expect(validate(CANDIDATE_C, topic, NO_RESPONSES)).toBe(
+      `自分の議題だけ${verb}できます`
+    );
+    expect(can(LEGISLATOR_B, topic, NO_RESPONSES)).toBe(false);
   });
 
   it("作成者不明の議題は誰も変えられない", () => {
-    expect(can(LEGISLATOR_A, topicOf(null, "draft"))).toBe(false);
+    expect(can(LEGISLATOR_A, topicOf(null, "draft"), NO_RESPONSES)).toBe(false);
   });
 
   it("運営者は、自分の議題でなくても変えられない（K3）", () => {
     const topic = topicOf(LEGISLATOR_A, "draft");
-    expect(validate(OPERATOR, topic)).toBe(
+    expect(validate(OPERATOR, topic, NO_RESPONSES)).toBe(
       `議題を${verb}できるのは議員と出馬者だけです`
     );
-    expect(can(OPERATOR, topic)).toBe(false);
+    expect(can(OPERATOR, topic, NO_RESPONSES)).toBe(false);
   });
 
   it("運営者になった人は、自分が出した下書きでも変えられない", () => {
     const formerLegislator: TopicActor = { ...LEGISLATOR_A, role: "admin" };
-    expect(can(formerLegislator, topicOf(LEGISLATOR_A, "draft"))).toBe(false);
+    expect(
+      can(formerLegislator, topicOf(LEGISLATOR_A, "draft"), NO_RESPONSES)
+    ).toBe(false);
   });
 
-  it.each([
-    "open",
-    "closed",
-  ] as const)("下書きでなければ、自分の議題でも変えられない: %s", (status) => {
-    expect(validate(LEGISLATOR_A, topicOf(LEGISLATOR_A, status))).toBe(
-      `下書きの議題だけ${verb}できます`
-    );
-    expect(can(LEGISLATOR_A, topicOf(LEGISLATOR_A, status))).toBe(false);
+  it("出馬者が議員になっても、自分のオープン中の議題を変えられる（K8）", () => {
+    const elected: TopicActor = { ...CANDIDATE_C, role: "legislator" };
+    expect(can(elected, topicOf(CANDIDATE_C, "open"), NO_RESPONSES)).toBe(true);
+  });
+});
+
+describe("validateTopicAuthor", () => {
+  it("自分の議題なら、議員も出馬者も操作できる", () => {
+    expect(
+      validateTopicAuthor(LEGISLATOR_A, topicOf(LEGISLATOR_A, "open"), "操作")
+    ).toBeNull();
+    expect(
+      validateTopicAuthor(CANDIDATE_C, topicOf(CANDIDATE_C, "open"), "操作")
+    ).toBeNull();
+  });
+
+  it("運営者・ほかの人は操作できない", () => {
+    expect(
+      validateTopicAuthor(OPERATOR, topicOf(LEGISLATOR_A, "open"), "操作")
+    ).toBe("議題を操作できるのは議員と出馬者だけです");
+    expect(
+      validateTopicAuthor(LEGISLATOR_B, topicOf(LEGISLATOR_A, "open"), "操作")
+    ).toBe("自分の議題だけ操作できます");
   });
 });

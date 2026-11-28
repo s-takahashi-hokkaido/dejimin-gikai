@@ -8,11 +8,12 @@ import {
   type TopicActor,
 } from "../../shared/utils/topic-permissions";
 import { loadViewableTopic } from "../loaders/load-plaza-topics";
+import { loadTopicResponseState } from "../loaders/load-topic-response-state";
 
 /**
  * 議題の編集
  *
- * 見てはいけない議題は 404。見られても編集できない議題（ほかの人の議題・下書きでない議題）は詳細へ戻す。
+ * 見てはいけない議題は 404。見られても編集できない議題（ほかの人の議題・クローズした議題・回答が始まった議題）は詳細へ戻す。
  * 保存の Server Action でも同じ判定をするので、ここは導線の整理のため。
  */
 export async function TopicEditPage({
@@ -26,7 +27,7 @@ export async function TopicEditPage({
   if (!topic) {
     notFound();
   }
-  if (!canEditTopic(actor, topic)) {
+  if (!canEditTopic(actor, topic, await loadTopicResponseState(topic.id))) {
     redirect(`/plaza-topics/${topic.id}`);
   }
 
