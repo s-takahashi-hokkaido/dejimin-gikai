@@ -1,5 +1,6 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { useState } from "react";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,8 @@ import { InterviewChatInput } from "./interview-chat-input";
 
 interface InterviewSummaryInputProps {
   sessionId: string;
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   hasReport: boolean;
   previewToken?: string;
   input: string;
@@ -24,7 +26,7 @@ interface InterviewSummaryInputProps {
 
 export function InterviewSummaryInput({
   sessionId,
-  billId,
+  subject,
   hasReport,
   previewToken,
   input,
@@ -40,7 +42,7 @@ export function InterviewSummaryInput({
   });
   const { endInterview, isEnding } = useEndInterview(
     sessionId,
-    billId,
+    subject,
     previewToken
   );
 

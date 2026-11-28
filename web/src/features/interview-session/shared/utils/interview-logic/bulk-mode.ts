@@ -12,7 +12,7 @@ export function buildBulkModeSystemPrompt(
   params: InterviewPromptInput
 ): string {
   const {
-    bill,
+    subject,
     interviewConfig,
     questions,
     nextQuestionId,
@@ -21,10 +21,11 @@ export function buildBulkModeSystemPrompt(
     remainingMinutes,
   } = params;
 
-  const billName = bill?.name || "";
-  const billTitle = bill?.bill_content?.title || "";
-  const billSummary = bill?.bill_content?.summary || "";
-  const billContent = bill?.bill_content?.content || "";
+  // 議案の値の取り方は subjectFromBill（P4 より前と同じ）。議題の文面は P7 で分ける
+  const billName = subject?.name || "";
+  const billTitle = subject?.title || "";
+  const billSummary = subject?.summary || "";
+  const billContent = subject?.bodyMd || "";
   const themes = interviewConfig?.themes || [];
   const knowledgeSource = interviewConfig?.knowledge_source || "";
 

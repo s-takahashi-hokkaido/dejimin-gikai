@@ -59,9 +59,13 @@ describe("initializeInterviewChat 統合テスト", () => {
     // メッセージを事前に作成してLLM呼び出しを回避する
     await createTestInterviewMessages(sessionId, 2);
 
-    const result = await initializeInterviewChat(billId, interviewConfigId, {
-      getUser: createGetUser(testUser.id),
-    });
+    const result = await initializeInterviewChat(
+      { kind: "bill", id: billId },
+      interviewConfigId,
+      {
+        getUser: createGetUser(testUser.id),
+      }
+    );
 
     expect(result.session.id).toBe(sessionId);
     expect(result.session.interview_config_id).toBe(interviewConfigId);
@@ -78,10 +82,14 @@ describe("initializeInterviewChat 統合テスト", () => {
       .update({ archived_at: new Date().toISOString() })
       .eq("id", sessionId);
 
-    const result = await initializeInterviewChat(billId, interviewConfigId, {
-      getUser: createGetUser(testUser.id),
-      model: mockModel,
-    });
+    const result = await initializeInterviewChat(
+      { kind: "bill", id: billId },
+      interviewConfigId,
+      {
+        getUser: createGetUser(testUser.id),
+        model: mockModel,
+      }
+    );
 
     // 新しいセッションが作成されていること
     expect(result.session.id).not.toBe(sessionId);

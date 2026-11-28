@@ -7,6 +7,9 @@ import {
   getInterviewLPLink,
   getInterviewReportCompleteLink,
   getPublicReportLink,
+  getSubjectDetailLink,
+  getSubjectInterviewChatLink,
+  getSubjectInterviewLPLink,
 } from "./interview-links";
 
 describe("getBillDetailLink", () => {
@@ -66,5 +69,36 @@ describe("getInterviewChatLogLink", () => {
     expect(getInterviewChatLogLink("report-456")).toBe(
       "/report/report-456/chat-log"
     );
+  });
+});
+
+describe("インタビューの対象からのリンク", () => {
+  const bill = { kind: "bill", id: "bill-123" } as const;
+  const topic = { kind: "topic", id: "topic-456" } as const;
+
+  it("議案は、これまでの議案のリンクと同じ", () => {
+    for (const token of [undefined, "tok-abc"]) {
+      expect(getSubjectDetailLink(bill, token)).toBe(
+        getBillDetailLink("bill-123", token)
+      );
+      expect(getSubjectInterviewLPLink(bill, token)).toBe(
+        getInterviewLPLink("bill-123", token)
+      );
+      expect(getSubjectInterviewChatLink(bill, token)).toBe(
+        getInterviewChatLink("bill-123", token)
+      );
+    }
+  });
+
+  it("議題は広場のパス（プレビューのトークンは使わない）", () => {
+    for (const token of [undefined, "tok-abc"]) {
+      expect(getSubjectDetailLink(topic, token)).toBe("/plaza/topic-456");
+      expect(getSubjectInterviewLPLink(topic, token)).toBe(
+        "/plaza/topic-456/interview"
+      );
+      expect(getSubjectInterviewChatLink(topic, token)).toBe(
+        "/plaza/topic-456/interview/chat"
+      );
+    }
   });
 });

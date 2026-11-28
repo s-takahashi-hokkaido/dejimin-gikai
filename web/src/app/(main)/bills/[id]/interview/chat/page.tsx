@@ -1,3 +1,4 @@
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function InterviewChatPage({
   params,
 }: InterviewChatPageProps) {
   const { id: billId } = await params;
+  const subject: InterviewSubjectRef = { kind: "bill", id: billId };
 
   // 議案とインタビュー設定を取得
   const [bill, interviewConfig] = await Promise.all([
@@ -39,14 +41,14 @@ export default async function InterviewChatPage({
   // インタビューチャットの初期化処理
   try {
     const { session, messages } = await initializeInterviewChat(
-      billId,
+      subject,
       interviewConfig.id
     );
 
     return (
       <InterviewChatClient
-        billId={billId}
-        billTitle={bill.bill_content?.title ?? bill.name}
+        subject={subject}
+        subjectTitle={bill.bill_content?.title ?? bill.name}
         sessionId={session.id}
         initialMessages={messages}
         mode={interviewConfig.mode}
@@ -58,6 +60,6 @@ export default async function InterviewChatPage({
     );
   } catch (error) {
     console.error("Failed to initialize interview session:", error);
-    return <InterviewSessionErrorView billId={billId} />;
+    return <InterviewSessionErrorView subject={subject} />;
   }
 }

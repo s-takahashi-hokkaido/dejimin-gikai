@@ -1,5 +1,9 @@
 import "server-only";
 
+import {
+  type InterviewSubjectRef,
+  subjectRefFromConfig,
+} from "@dejimin-gikai/shared/interview-subject";
 import type { InterviewSession } from "../../shared/types";
 import { findInterviewSessionWithConfigById } from "../repositories/interview-session-repository";
 import {
@@ -8,8 +12,11 @@ import {
   type LoaderDeps,
 } from "../utils/verify-session-ownership";
 
-export type InterviewSessionWithBillId = InterviewSession & {
-  bill_id: string;
+export type InterviewSessionWithSubject = InterviewSession & {
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
+  /** 議案のときの議案の ID。議題のときは null（P4 より前の形を残している） */
+  bill_id: string | null;
 };
 
 /**
@@ -19,7 +26,7 @@ export type InterviewSessionWithBillId = InterviewSession & {
 export async function getInterviewSessionById(
   sessionId: string,
   deps?: LoaderDeps
-): Promise<InterviewSessionWithBillId | null> {
+): Promise<InterviewSessionWithSubject | null> {
   const authResult = await getAuthenticatedUser(deps);
 
   if (!authResult.authenticated) {
@@ -43,19 +50,26 @@ export async function getInterviewSessionById(
     return null;
   }
 
-  // interview_configsからbill_idを抽出
-  const interviewConfig = session.interview_configs as {
-    bill_id: string;
-  } | null;
+  // interview_configsから対象（議案か議題か）を読む
+  const interviewConfig = session.interview_configs;
   if (!interviewConfig) {
     console.error("Interview config not found for session");
     return null;
   }
 
-  // セッションデータを返す（bill_idを追加）
+  let subject: InterviewSubjectRef;
+  try {
+    subject = subjectRefFromConfig(interviewConfig);
+  } catch (error) {
+    console.error("Invalid interview config subject for session:", error);
+    return null;
+  }
+
+  // セッションデータを返す（対象を追加）
   const { interview_configs: _, ...sessionData } = session;
   return {
     ...sessionData,
-    bill_id: interviewConfig.bill_id,
+    subject,
+    bill_id: subject.kind === "bill" ? subject.id : null,
   };
 }

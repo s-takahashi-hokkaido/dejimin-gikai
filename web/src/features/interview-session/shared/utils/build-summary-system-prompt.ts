@@ -1,4 +1,4 @@
-import type { BillWithContent } from "@/features/bills/shared/types";
+import type { InterviewSubject } from "@dejimin-gikai/shared/interview-subject";
 
 type InterviewConfig = {
   themes?: string[] | null;
@@ -9,17 +9,18 @@ type InterviewConfig = {
  * 要約用システムプロンプトを構築（summaryフェーズ用）
  */
 export function buildSummarySystemPrompt({
-  bill,
+  subject,
   interviewConfig,
   messages,
 }: {
-  bill: BillWithContent | null;
+  subject: InterviewSubject | null;
   interviewConfig: InterviewConfig;
   messages: Array<{ role: string; content: string; id?: string }>;
 }): string {
-  const billName = bill?.name || "";
-  const billTitle = bill?.bill_content?.title || "";
-  const billSummary = bill?.bill_content?.summary || "";
+  // 議案の値の取り方は subjectFromBill（P4 より前と同じ）。議題の文面は P7 で分ける
+  const billName = subject?.name || "";
+  const billTitle = subject?.title || "";
+  const billSummary = subject?.summary || "";
   const themes = interviewConfig?.themes || [];
 
   // 会話履歴を {role}: {content} のフォーマットで連結

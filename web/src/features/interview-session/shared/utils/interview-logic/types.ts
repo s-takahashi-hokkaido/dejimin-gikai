@@ -1,4 +1,4 @@
-import type { BillWithContent } from "@/features/bills/shared/types";
+import type { InterviewSubject } from "@dejimin-gikai/shared/interview-subject";
 
 /**
  * インタビュー設定の型（純粋関数用）
@@ -23,7 +23,8 @@ export interface InterviewQuestion {
  * システムプロンプト構築用パラメータ（純粋関数用）
  */
 export interface InterviewPromptInput {
-  bill: BillWithContent | null;
+  /** インタビューの対象。議案は subjectFromBill で作る */
+  subject: InterviewSubject | null;
   interviewConfig: InterviewConfig;
   questions: InterviewQuestion[];
   nextQuestionId?: string;

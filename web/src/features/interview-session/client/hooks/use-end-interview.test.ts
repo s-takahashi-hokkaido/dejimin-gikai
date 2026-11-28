@@ -17,6 +17,8 @@ vi.mock("next/navigation", () => ({
 
 import { useEndInterview } from "./use-end-interview";
 
+const BILL_SUBJECT = { kind: "bill", id: "bill-1" } as const;
+
 describe("useEndInterview", () => {
   beforeEach(() => {
     mockArchive.mockReset();
@@ -26,7 +28,9 @@ describe("useEndInterview", () => {
   it("セッションをアーカイブしてから議案詳細へ遷移する", async () => {
     mockArchive.mockResolvedValue({ success: true });
 
-    const { result } = renderHook(() => useEndInterview("session-1", "bill-1"));
+    const { result } = renderHook(() =>
+      useEndInterview("session-1", BILL_SUBJECT)
+    );
 
     await act(async () => {
       await result.current.endInterview();
@@ -44,7 +48,7 @@ describe("useEndInterview", () => {
     mockArchive.mockResolvedValue({ success: true });
 
     const { result } = renderHook(() =>
-      useEndInterview("session-1", "bill-1", "token-1")
+      useEndInterview("session-1", BILL_SUBJECT, "token-1")
     );
 
     await act(async () => {
@@ -59,7 +63,9 @@ describe("useEndInterview", () => {
   it("連続呼び出しでも archive と push は一度だけ実行される（再入ガード）", async () => {
     mockArchive.mockResolvedValue({ success: true });
 
-    const { result } = renderHook(() => useEndInterview("session-1", "bill-1"));
+    const { result } = renderHook(() =>
+      useEndInterview("session-1", BILL_SUBJECT)
+    );
 
     await act(async () => {
       // setIsEnding の反映を待たずに連続実行
@@ -76,7 +82,9 @@ describe("useEndInterview", () => {
   it("アーカイブが失敗してもユーザーは議案詳細へ遷移させる", async () => {
     mockArchive.mockResolvedValue({ success: false, error: "boom" });
 
-    const { result } = renderHook(() => useEndInterview("session-1", "bill-1"));
+    const { result } = renderHook(() =>
+      useEndInterview("session-1", BILL_SUBJECT)
+    );
 
     await act(async () => {
       await result.current.endInterview();
@@ -89,7 +97,9 @@ describe("useEndInterview", () => {
   it("アーカイブが例外を投げてもユーザーは遷移させる", async () => {
     mockArchive.mockRejectedValue(new Error("network"));
 
-    const { result } = renderHook(() => useEndInterview("session-1", "bill-1"));
+    const { result } = renderHook(() =>
+      useEndInterview("session-1", BILL_SUBJECT)
+    );
 
     await act(async () => {
       await result.current.endInterview();

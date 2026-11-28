@@ -1,5 +1,9 @@
 import "server-only";
 
+import type {
+  InterviewSubject,
+  InterviewSubjectRef,
+} from "@dejimin-gikai/shared/interview-subject";
 import { openai } from "@ai-sdk/openai";
 import {
   convertToModelMessages,
@@ -8,19 +12,18 @@ import {
   Output,
   streamText,
 } from "ai";
-import { getBillByIdAdmin } from "@/features/bills/server/loaders/get-bill-by-id-admin";
-import type { BillWithContent } from "@/features/bills/shared/types";
 import {
   checkDailyCostGuard,
   recordChatUsage,
 } from "@/features/chat/server/services/cost-tracker";
 import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
 import type { InterviewConfig } from "@/features/interview-config/server/loaders/get-interview-config-admin";
-import { getInterviewConfigAdmin } from "@/features/interview-config/server/loaders/get-interview-config-admin";
+import { getInterviewConfigForSubject } from "@/features/interview-config/server/loaders/get-interview-config-for-subject";
 import { getInterviewQuestions } from "@/features/interview-config/server/loaders/get-interview-questions";
 import { createInterviewSession } from "@/features/interview-session/server/actions/create-interview-session";
 import { getInterviewMessages } from "@/features/interview-session/server/loaders/get-interview-messages";
 import { getInterviewSession } from "@/features/interview-session/server/loaders/get-interview-session";
+import { getInterviewSubject } from "@/features/interview-session/server/loaders/get-interview-subject";
 import {
   interviewChatTextSchema,
   interviewChatWithReportSchema,
@@ -37,6 +40,7 @@ import {
 } from "@/lib/ai/models";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { subjectUsageMetadata } from "../../shared/utils/interview-subject-request";
 import { mergeMessagesWithIds } from "../../shared/utils/merge-messages-with-ids";
 import {
   buildInterviewSystemPrompt,
@@ -61,10 +65,14 @@ export type InterviewChatDeps = {
   getSession?: (configId: string) => Promise<InterviewSession | null>;
   /** テスト時に認証をバイパスするためのメッセージ取得関数 */
   getMessages?: (sessionId: string) => Promise<InterviewMessage[]>;
-  /** テスト時にcookies依存をバイパスするための法案取得関数 */
-  getBill?: (billId: string) => Promise<BillWithContent | null>;
+  /** テスト時にcookies依存をバイパスするための対象（議案・議題）の取得関数 */
+  getSubject?: (
+    subject: InterviewSubjectRef
+  ) => Promise<InterviewSubject | null>;
   /** テスト時にnext/cache依存をバイパスするためのインタビュー設定取得関数 */
-  getInterviewConfig?: (billId: string) => Promise<InterviewConfig | null>;
+  getInterviewConfig?: (
+    subject: InterviewSubjectRef
+  ) => Promise<InterviewConfig | null>;
 };
 
 /**
@@ -75,18 +83,18 @@ export type InterviewChatDeps = {
  */
 export async function handleInterviewChatRequest({
   messages,
-  billId,
+  subject,
   currentStage,
   isRetry = false,
   deps,
 }: InterviewChatRequestParams & { deps?: InterviewChatDeps }) {
-  // インタビュー設定と法案情報を取得（テスト時はdeps経由でNext.js依存をバイパス）
+  // インタビュー設定と対象の情報を取得（テスト時はdeps経由でNext.js依存をバイパス）
   const getInterviewConfigFn =
-    deps?.getInterviewConfig ?? getInterviewConfigAdmin;
-  const getBillFn = deps?.getBill ?? getBillByIdAdmin;
-  const [interviewConfig, bill] = await Promise.all([
-    getInterviewConfigFn(billId),
-    getBillFn(billId),
+    deps?.getInterviewConfig ?? getInterviewConfigForSubject;
+  const getSubjectFn = deps?.getSubject ?? getInterviewSubject;
+  const [interviewConfig, interviewSubject] = await Promise.all([
+    getInterviewConfigFn(subject),
+    getSubjectFn(subject),
   ]);
 
   if (!interviewConfig) {
@@ -161,12 +169,12 @@ export async function handleInterviewChatRequest({
   // システムプロンプトを構築（ステージ遷移ガイダンスを含む）
   const systemPrompt = isSummaryPhase
     ? buildSummarySystemPrompt({
-        bill,
+        subject: interviewSubject,
         interviewConfig,
         messages: summaryMessages,
       })
     : buildInterviewSystemPrompt({
-        bill,
+        subject: interviewSubject,
         interviewConfig,
         questions,
         nextQuestionId: effectiveNextQuestionId,
@@ -183,7 +191,7 @@ export async function handleInterviewChatRequest({
     messages,
     sessionId: session.id,
     userId: session.user_id,
-    billId,
+    subject,
     isSummaryPhase,
     chatModel: deps?.chatModel,
     summaryModel: deps?.summaryModel,
@@ -203,7 +211,7 @@ async function generateStreamingResponse({
   messages,
   sessionId,
   userId,
-  billId,
+  subject,
   isSummaryPhase,
   chatModel,
   summaryModel,
@@ -214,7 +222,7 @@ async function generateStreamingResponse({
   messages: { role: string; content: string }[];
   sessionId: string;
   userId: string;
-  billId: string;
+  subject: InterviewSubjectRef;
   isSummaryPhase: boolean;
   chatModel?: LanguageModel;
   summaryModel?: LanguageModel;
@@ -238,7 +246,7 @@ async function generateStreamingResponse({
       functionId,
       model: modelId,
       sessionId,
-      billId,
+      ...subjectUsageMetadata(subject),
       stage,
       userText: messages.findLast((message) => message.role === "user")
         ?.content,
@@ -276,7 +284,7 @@ async function generateStreamingResponse({
           usage: event.usage,
           metadata: {
             feature: "interview",
-            billId,
+            ...subjectUsageMetadata(subject),
             stage,
           },
         });

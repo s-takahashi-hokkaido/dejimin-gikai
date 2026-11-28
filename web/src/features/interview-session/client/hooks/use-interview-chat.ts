@@ -1,5 +1,6 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { experimental_useObject as useObject } from "@ai-sdk/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
@@ -8,6 +9,7 @@ import {
   type InterviewStage,
   interviewChatResponseSchema,
 } from "@/features/interview-session/shared/schemas";
+import { subjectRequestFields } from "@/features/interview-session/shared/utils/interview-subject-request";
 import {
   buildMessagesForApi,
   type ConversationMessage,
@@ -18,12 +20,13 @@ import { type InitialMessage, useParsedMessages } from "./use-parsed-messages";
 import { useQuickReplies } from "./use-quick-replies";
 
 interface UseInterviewChatProps {
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   initialMessages: InitialMessage[];
 }
 
 export function useInterviewChat({
-  billId,
+  subject,
   initialMessages,
 }: UseInterviewChatProps) {
   // 初期メッセージのパース
@@ -48,11 +51,13 @@ export function useInterviewChat({
 
   // chat→summary自動遷移用の保留リクエスト
   // onFinish内で直接submit()を呼ぶと再入になるため、useEffectで遅延実行する
-  const [pendingSummaryRequest, setPendingSummaryRequest] = useState<{
-    messages: { role: string; content: string }[];
-    billId: string;
-    currentStage: InterviewStage;
-  } | null>(null);
+  const [pendingSummaryRequest, setPendingSummaryRequest] = useState<
+    | ({
+        messages: { role: string; content: string }[];
+        currentStage: InterviewStage;
+      } & ReturnType<typeof subjectRequestFields>)
+    | null
+  >(null);
 
   // useObjectフックを使用（streamObjectの結果を受け取る）
   const { object, submit, isLoading, error } = useObject({
@@ -111,7 +116,7 @@ export function useInterviewChat({
           ]);
           setPendingSummaryRequest({
             messages: allMessages,
-            billId,
+            ...subjectRequestFields(subject),
             currentStage: "summary" as InterviewStage,
           });
         }
@@ -164,7 +169,7 @@ export function useInterviewChat({
         conversationMessages,
         userMessageText
       ),
-      billId,
+      ...subjectRequestFields(subject),
       currentStage,
       nextQuestionId,
     };

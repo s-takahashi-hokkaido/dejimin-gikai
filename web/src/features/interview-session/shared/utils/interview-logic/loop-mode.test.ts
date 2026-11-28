@@ -3,6 +3,7 @@ import {
   BILL_STATUS_ORDER,
   type BillWithContent,
 } from "@/features/bills/shared/types";
+import { subjectFromBill } from "../subject-from-bill";
 import {
   buildLoopModeSystemPrompt,
   calculateLoopModeNextQuestionId,
@@ -64,7 +65,7 @@ const sampleQuestions = [
 ];
 
 const baseParams: InterviewPromptInput = {
-  bill: makeBill(),
+  subject: subjectFromBill(makeBill()),
   interviewConfig: {
     themes: ["医療", "教育"],
     knowledge_source: "厚生労働省の報告書",
@@ -87,7 +88,7 @@ describe("buildLoopModeSystemPrompt", () => {
   it("bill=nullの場合は空文字にフォールバックする", () => {
     const result = buildLoopModeSystemPrompt({
       ...baseParams,
-      bill: null,
+      subject: null,
     });
 
     expect(result).toContain("- 法案名: \n");

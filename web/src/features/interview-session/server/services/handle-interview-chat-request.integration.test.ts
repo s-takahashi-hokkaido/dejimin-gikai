@@ -102,11 +102,11 @@ describe("handleInterviewChatRequest 統合テスト", () => {
         messages: [
           { role: "user", content: "この法案についてどう思いますか？" },
         ],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "chat",
         deps: {
           chatModel: mockModel,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -134,11 +134,11 @@ describe("handleInterviewChatRequest 統合テスト", () => {
 
       const response = await handleInterviewChatRequest({
         messages: [{ role: "user", content: "   " }],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "chat",
         deps: {
           chatModel: mockModel,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -170,12 +170,12 @@ describe("handleInterviewChatRequest 統合テスト", () => {
         messages: [
           { role: "user", content: "この法案についてどう思いますか？" },
         ],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "chat",
         isRetry: true,
         deps: {
           chatModel: mockModel,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -200,11 +200,11 @@ describe("handleInterviewChatRequest 統合テスト", () => {
 
       const response = await handleInterviewChatRequest({
         messages: [{ role: "user", content: "まとめてください" }],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "summary",
         deps: {
           summaryModel: mockModel,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -234,12 +234,12 @@ describe("handleInterviewChatRequest 統合テスト", () => {
 
       const response = await handleInterviewChatRequest({
         messages: [{ role: "user", content: "まとめてください" }],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "summary",
         deps: {
           summaryModel: summaryMock,
           chatModel: chatMock,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -263,11 +263,11 @@ describe("handleInterviewChatRequest 統合テスト", () => {
 
       const response = await handleInterviewChatRequest({
         messages: [{ role: "user", content: "意見があります" }],
-        billId,
+        subject: { kind: "bill", id: billId },
         currentStage: "chat",
         deps: {
           chatModel: mockModel,
-          getBill: async () => null,
+          getSubject: async () => null,
           getInterviewConfig: async () => config,
           getSession: async () => session,
           getMessages: async () => [],
@@ -312,11 +312,11 @@ describe("handleInterviewChatRequest 統合テスト", () => {
       await expect(
         handleInterviewChatRequest({
           messages: [{ role: "user", content: "意見があります" }],
-          billId,
+          subject: { kind: "bill", id: billId },
           currentStage: "chat",
           deps: {
             chatModel: mockModel,
-            getBill: async () => null,
+            getSubject: async () => null,
             getInterviewConfig: async () => config,
             getSession: async () => session,
             getMessages: async () => [],
@@ -329,17 +329,40 @@ describe("handleInterviewChatRequest 統合テスト", () => {
       await expect(
         handleInterviewChatRequest({
           messages: [{ role: "user", content: "意見があります" }],
-          billId,
+          subject: { kind: "bill", id: billId },
           currentStage: "chat",
           deps: {
             chatModel: mockModel,
-            getBill: async () => null,
+            getSubject: async () => null,
             getInterviewConfig: async () => config,
             getSession: async () => session,
             getMessages: async () => [],
           },
         })
       ).rejects.toThrow(ChatError);
+    });
+  });
+
+  describe("議題（P7 まで受け付けない）", () => {
+    it("議題を指定すると設定が引けず、メッセージを保存しない", async () => {
+      const mockModel = createStreamMock([validChatResponse]);
+      const topicId = "00000000-0000-0000-0000-000000000000";
+
+      await expect(
+        handleInterviewChatRequest({
+          messages: [{ role: "user", content: "意見があります" }],
+          subject: { kind: "topic", id: topicId },
+          currentStage: "chat",
+          deps: {
+            chatModel: mockModel,
+            getSession: async () => session,
+            getMessages: async () => [],
+          },
+        })
+      ).rejects.toThrow("Interview config not found");
+
+      const messages = await findInterviewMessagesBySessionId(sessionId);
+      expect(messages).toHaveLength(0);
     });
   });
 });

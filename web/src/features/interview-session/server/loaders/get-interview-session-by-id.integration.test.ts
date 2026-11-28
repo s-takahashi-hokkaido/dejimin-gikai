@@ -53,6 +53,14 @@ describe("getInterviewSessionById 統合テスト", () => {
     expect(session?.interview_config_id).toBe(interviewConfigId);
   });
 
+  it("セッションの対象（議案）を返す", async () => {
+    const session = await getInterviewSessionById(sessionId, {
+      getUser: createGetUser(testUser.id),
+    });
+
+    expect(session?.subject).toEqual({ kind: "bill", id: billId });
+  });
+
   it("未認証の場合はnullを返す", async () => {
     const session = await getInterviewSessionById(sessionId, {
       getUser: getUnauthenticatedUser,

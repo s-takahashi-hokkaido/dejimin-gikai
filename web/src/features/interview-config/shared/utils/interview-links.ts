@@ -1,3 +1,5 @@
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
+
 /**
  * 議案詳細ページへのリンクを取得
  */
@@ -48,6 +50,52 @@ export function getInterviewChatLink(
     return `/preview/bills/${billId}/interview/chat?token=${previewToken}`;
   }
   return `/bills/${billId}/interview/chat`;
+}
+
+/**
+ * インタビューの対象（議案・議題）の詳細ページへのリンクを取得
+ *
+ * 議案は getBillDetailLink と同じ。議題は機能設計 §4-2 のパス案（`/plaza/[topicId]`。P6 で作る）。
+ * プレビューは議題には広げない（P2b）ので、議題では previewToken を使わない
+ */
+export function getSubjectDetailLink(
+  subject: InterviewSubjectRef,
+  previewToken?: string
+): string {
+  if (subject.kind === "bill") {
+    return getBillDetailLink(subject.id, previewToken);
+  }
+  return `/plaza/${subject.id}`;
+}
+
+/**
+ * インタビューの対象のインタビューLPページへのリンクを取得
+ *
+ * 議案は getInterviewLPLink と同じ。議題は `/plaza/[topicId]/interview`（P7 で作る）
+ */
+export function getSubjectInterviewLPLink(
+  subject: InterviewSubjectRef,
+  previewToken?: string
+): string {
+  if (subject.kind === "bill") {
+    return getInterviewLPLink(subject.id, previewToken);
+  }
+  return `/plaza/${subject.id}/interview`;
+}
+
+/**
+ * インタビューの対象のインタビューチャットページへのリンクを取得
+ *
+ * 議案は getInterviewChatLink と同じ。議題は `/plaza/[topicId]/interview/chat`（P7 で作る）
+ */
+export function getSubjectInterviewChatLink(
+  subject: InterviewSubjectRef,
+  previewToken?: string
+): string {
+  if (subject.kind === "bill") {
+    return getInterviewChatLink(subject.id, previewToken);
+  }
+  return `/plaza/${subject.id}/interview/chat`;
 }
 
 /**

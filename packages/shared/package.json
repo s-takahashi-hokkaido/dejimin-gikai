@@ -22,6 +22,10 @@
     "./auth/basic-auth": {
       "types": "./src/auth/basic-auth.ts",
       "default": "./src/auth/basic-auth.ts"
+    },
+    "./interview-subject": {
+      "types": "./src/interview-subject/interview-subject.ts",
+      "default": "./src/interview-subject/interview-subject.ts"
     }
   },
   "devDependencies": {

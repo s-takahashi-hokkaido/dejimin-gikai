@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { BillWithContent } from "@/features/bills/shared/types";
+import type { InterviewSubject } from "@dejimin-gikai/shared/interview-subject";
 import type { getInterviewConfig } from "@/features/interview-config/server/loaders/get-interview-config";
 import type { getInterviewQuestions } from "@/features/interview-config/server/loaders/get-interview-questions";
 import { bulkModeLogic } from "./interview-logic/bulk-mode";
@@ -17,7 +17,7 @@ const modeLogicMap = {
  * モードに応じて適切なロジックにルーティングする
  */
 export function buildInterviewSystemPrompt({
-  bill,
+  subject,
   interviewConfig,
   questions,
   nextQuestionId,
@@ -25,7 +25,7 @@ export function buildInterviewSystemPrompt({
   askedQuestionIds,
   remainingMinutes,
 }: {
-  bill: BillWithContent | null;
+  subject: InterviewSubject | null;
   interviewConfig: Awaited<ReturnType<typeof getInterviewConfig>>;
   questions: Awaited<ReturnType<typeof getInterviewQuestions>>;
   nextQuestionId?: string;
@@ -38,7 +38,7 @@ export function buildInterviewSystemPrompt({
   const logic = modeLogicMap[mode] ?? bulkModeLogic;
 
   return logic.buildSystemPrompt({
-    bill,
+    subject,
     interviewConfig,
     questions,
     nextQuestionId,

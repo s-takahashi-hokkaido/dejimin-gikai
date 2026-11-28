@@ -26,7 +26,12 @@ describe("RestartInterviewButton", () => {
   });
 
   function openDialog() {
-    render(<RestartInterviewButton sessionId="session-1" billId="bill-1" />);
+    render(
+      <RestartInterviewButton
+        sessionId="session-1"
+        subject={{ kind: "bill", id: "bill-1" }}
+      />
+    );
     fireEvent.click(
       screen.getByRole("button", { name: "もう一度最初から回答する" })
     );

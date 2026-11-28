@@ -5,20 +5,21 @@ import {
   GENERIC_ERROR_MESSAGE,
 } from "@/features/chat/shared/utils/user-facing-error-message";
 import { handleInterviewChatRequest } from "@/features/interview-session/server/services/handle-interview-chat-request";
+import { resolveRequestSubject } from "@/features/interview-session/shared/utils/interview-subject-request";
 
 export async function POST(req: Request) {
   const body = await req.json();
   const {
     messages,
-    billId,
     currentStage,
     isRetry,
   }: {
     messages: Array<{ role: string; content: string }>;
-    billId: string;
     currentStage: "chat" | "summary" | "summary_complete";
     isRetry?: boolean;
   } = body;
+  // 対象は body.subject（{ kind, id }）。無ければ P4 より前の画面が送る billId を議案として読む
+  const subject = resolveRequestSubject(body);
 
   const {
     data: { user },
@@ -34,10 +35,10 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!billId) {
+  if (!subject) {
     return new Response(
       JSON.stringify({
-        error: "billId is required",
+        error: "subject is required",
       }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
@@ -46,7 +47,7 @@ export async function POST(req: Request) {
   try {
     return await handleInterviewChatRequest({
       messages,
-      billId,
+      subject,
       currentStage,
       isRetry,
     });

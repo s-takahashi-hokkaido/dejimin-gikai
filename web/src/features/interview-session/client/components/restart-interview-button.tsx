@@ -1,22 +1,24 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { getInterviewChatLink } from "@/features/interview-config/shared/utils/interview-links";
+import { getSubjectInterviewChatLink } from "@/features/interview-config/shared/utils/interview-links";
 import { archiveInterviewSession } from "../../server/actions/archive-interview-session";
 import { RestartConfirmDialog } from "./restart-confirm-dialog";
 
 interface RestartInterviewButtonProps {
   sessionId: string;
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   previewToken?: string;
 }
 
 export function RestartInterviewButton({
   sessionId,
-  billId,
+  subject,
   previewToken,
 }: RestartInterviewButtonProps) {
   const router = useRouter();
@@ -32,7 +34,7 @@ export function RestartInterviewButton({
       if (result.success) {
         // アーカイブ成功後、チャットページに遷移（新しいセッションが作成される）
         // 遷移完了までローディングを維持するため、成功時は setIsLoading(false) を呼ばない
-        const chatLink = getInterviewChatLink(billId, previewToken);
+        const chatLink = getSubjectInterviewChatLink(subject, previewToken);
         router.push(chatLink);
         return;
       }

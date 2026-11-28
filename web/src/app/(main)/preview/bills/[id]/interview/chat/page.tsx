@@ -1,4 +1,5 @@
 import { AlertTriangle } from "lucide-react";
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,7 @@ export default async function InterviewPreviewChatPage({
   searchParams,
 }: InterviewPreviewChatPageProps) {
   const [{ id: billId }, { token }] = await Promise.all([params, searchParams]);
+  const subject: InterviewSubjectRef = { kind: "bill", id: billId };
 
   // トークン検証
   const isValidToken = await validatePreviewToken(billId, token);
@@ -76,7 +78,7 @@ export default async function InterviewPreviewChatPage({
   // インタビューチャットの初期化処理
   try {
     const { session, messages } = await initializeInterviewChat(
-      billId,
+      subject,
       interviewConfig.id
     );
 
@@ -84,8 +86,8 @@ export default async function InterviewPreviewChatPage({
       <>
         <PreviewBanner />
         <InterviewChatClient
-          billId={billId}
-          billTitle={bill.bill_content?.title ?? bill.name}
+          subject={subject}
+          subjectTitle={bill.bill_content?.title ?? bill.name}
           sessionId={session.id}
           initialMessages={messages}
           mode={interviewConfig.mode}
@@ -102,7 +104,7 @@ export default async function InterviewPreviewChatPage({
     return (
       <>
         <PreviewBanner />
-        <InterviewSessionErrorView billId={billId} previewToken={token} />
+        <InterviewSessionErrorView subject={subject} previewToken={token} />
       </>
     );
   }
