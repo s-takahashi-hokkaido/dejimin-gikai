@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { requireAdmin } from "@/features/auth/server/lib/auth-server";
 import { createVersion } from "@/features/topic-analysis/server/repositories/topic-analysis-repository";
 import { executeAnalysisPipeline } from "@/features/topic-analysis/server/services/topic-analysis-orchestrator";
+import { parseAnalysisSubject } from "@/features/topic-analysis/shared/utils/parse-analysis-request";
 
 export const maxDuration = 300;
 
@@ -15,10 +16,9 @@ export async function POST(request: Request) {
     });
   }
 
-  let billId: string;
+  let body: unknown;
   try {
-    const body = await request.json();
-    billId = body.billId;
+    body = await request.json();
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
       status: 400,
@@ -26,19 +26,31 @@ export async function POST(request: Request) {
     });
   }
 
-  if (!billId) {
-    return new Response(JSON.stringify({ error: "billId is required" }), {
+  const subject = parseAnalysisSubject(body);
+  if (!subject) {
+    return new Response(JSON.stringify({ error: "subject is required" }), {
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
   }
 
+  // 議題の論点分析は、クローズしたときにだけ自動で始める（機能設計 §2 の決定 5。起動は P9）。
+  // 運営者のボタンから、オープン中の議題などを分析できないように、ここでは議案だけを受け付ける
+  if (subject.kind !== "bill") {
+    return new Response(
+      JSON.stringify({
+        error: "議題の論点分析は、クローズしたときに自動で始まります",
+      }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  }
+
   try {
-    const version = await createVersion(billId);
+    const version = await createVersion(subject);
 
     after(async () => {
       try {
-        await executeAnalysisPipeline(version.id, billId);
+        await executeAnalysisPipeline(version.id, subject);
       } catch (error) {
         console.error("[TopicAnalysis] Pipeline failed:", error);
       }

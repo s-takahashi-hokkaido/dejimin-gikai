@@ -1,17 +1,37 @@
 import "server-only";
 
-import { ANALYSIS_STEPS } from "../../shared/constants";
+import { openai } from "@ai-sdk/openai";
+import {
+  type InterviewSubjectRef,
+  subjectFromTopic,
+  subjectRefFromConfig,
+} from "@dejimin-gikai/shared/interview-subject";
+import type { LanguageModel } from "ai";
+import { ANALYSIS_STEPS, TOPIC_ANALYSIS_MODEL } from "../../shared/constants";
 import type {
+  AnalysisSubject,
   FlatOpinion,
   IntermediateResults,
   PhaseData,
 } from "../../shared/types";
 import {
+  readPhaseSubject,
+  toPhaseSubjectFields,
+} from "../../shared/utils/phase-subject";
+import {
+  resolveTopicAnalysisCutoff,
+  TOPIC_NOT_CLOSED_MESSAGE,
+} from "../../shared/utils/topic-analysis-cutoff";
+import {
+  type CompletedInterviewReport,
+  countCompletedInterviewSessions,
   createClassifications,
   createTopics,
   createVersion,
-  fetchBillWithContents,
   fetchCompletedInterviewReports,
+  fetchInterviewSubject,
+  findInterviewTopicForAnalysis,
+  findVersionById,
   loadPhaseData,
   savePhaseData,
   updateVersionResult,
@@ -25,35 +45,171 @@ import { generateTopicReports } from "./step4-generate-topic-reports";
 import { generateOverallSummary } from "./step5-generate-summary";
 
 /**
- * トピック解析パイプラインのオーケストレーター（互換ラッパー）
+ * トピック解析（論点分析）パイプライン
  *
- * バージョンを作成し、パイプラインを実行する
+ * 対象は議案か、AIインタビュー広場の議題（D2 §6-5）。議案の分析の結果の形は変えない。
+ * 議題では、プロンプトを議題向けにし（D3 §6）、回答が少ないときは件数に応じて LLM を呼ぶところを減らす（D3 §7）。
  */
-export async function runTopicAnalysis(billId: string) {
-  const version = await createVersion(billId);
-  await executeAnalysisPipeline(version.id, billId);
-  return { versionId: version.id };
+
+/** 差し替えられる外部依存。テストでは LLM をモックにする */
+export type TopicAnalysisDeps = {
+  /** 省略すると TOPIC_ANALYSIS_MODEL を使う */
+  model?: LanguageModel;
+};
+
+function resolveModel(deps: TopicAnalysisDeps | undefined): LanguageModel {
+  return deps?.model ?? openai(TOPIC_ANALYSIS_MODEL);
+}
+
+/** 解析の材料が無いときの理由（議案はこれまでどおり、この例外で失敗にする） */
+const NO_REPORTS_MESSAGE = "解析対象のインタビューレポートがありません";
+
+// --- 議題の分析の始め方 ---
+
+/** 議題の分析を始めた結果 */
+export type TopicAnalysisStart =
+  /** クローズ時点で完了したインタビューが0件。分析しない（「回答なし」と表示する。機能設計 §6-1） */
+  | { status: "no_responses" }
+  /** バージョンを作った。続けてパイプライン（フェーズ1から）を実行する */
+  | { status: "created"; versionId: string };
+
+/** 議題を読み、分析に含める回答の締め切り（クローズ日時）を返す。クローズしていなければ例外 */
+async function loadClosedTopic(topicId: string) {
+  const topic = await findInterviewTopicForAnalysis(topicId);
+  if (!topic) {
+    throw new Error(`Interview topic not found: ${topicId}`);
+  }
+  const cutoff = resolveTopicAnalysisCutoff(topic);
+  if (cutoff === null) {
+    throw new Error(TOPIC_NOT_CLOSED_MESSAGE);
+  }
+  return { topic, cutoff };
+}
+
+/**
+ * 議題の論点分析のバージョンを作る（クローズからの起動は P9 で、ここを呼ぶ）
+ *
+ * - クローズしていない議題は例外にする（オープン中に分析しない。設計思想 2-5）
+ * - クローズ時点で完了したインタビューが0件なら、バージョンを作らずに `no_responses` を返す
+ */
+export async function createTopicAnalysisVersion(
+  topicId: string
+): Promise<TopicAnalysisStart> {
+  const subject: InterviewSubjectRef = { kind: "topic", id: topicId };
+  const { cutoff } = await loadClosedTopic(topicId);
+
+  const completedCount = await countCompletedInterviewSessions(subject, {
+    completedBefore: cutoff,
+  });
+  if (completedCount === 0) {
+    return { status: "no_responses" };
+  }
+
+  const version = await createVersion(subject);
+  return { status: "created", versionId: version.id };
+}
+
+/** 同期実行の結果 */
+export type TopicAnalysisRunResult =
+  | { status: "no_responses" }
+  | { status: "completed"; versionId: string };
+
+/**
+ * バージョンを作成し、パイプラインを同期で実行する（互換ラッパー）
+ */
+export async function runTopicAnalysis(
+  subject: InterviewSubjectRef,
+  deps?: TopicAnalysisDeps
+): Promise<TopicAnalysisRunResult> {
+  let versionId: string;
+  if (subject.kind === "topic") {
+    const start = await createTopicAnalysisVersion(subject.id);
+    if (start.status === "no_responses") {
+      return start;
+    }
+    versionId = start.versionId;
+  } else {
+    versionId = (await createVersion(subject)).id;
+  }
+
+  await executeAnalysisPipeline(versionId, subject, deps);
+  return { status: "completed", versionId };
 }
 
 // --- Phase 内部ステップランナー（private） ---
+
+/** 分析の材料（対象の中身と、完了したインタビューのレポート） */
+type AnalysisSource = {
+  subject: AnalysisSubject;
+  reports: CompletedInterviewReport[];
+  /** 完了したインタビューの数（PhaseData.sessions_count の説明を参照） */
+  sessionsCount: number;
+};
+
+async function fetchAnalysisSource(
+  subject: InterviewSubjectRef
+): Promise<AnalysisSource> {
+  if (subject.kind === "topic") {
+    // 分析の対象は、クローズ時点で完了しているインタビューだけ（機能設計 §6-1）
+    const { topic, cutoff } = await loadClosedTopic(subject.id);
+    const { completedSessionsCount, reports } =
+      await fetchCompletedInterviewReports(subject, {
+        completedBefore: cutoff,
+      });
+    return {
+      subject: subjectFromTopic(topic),
+      reports,
+      sessionsCount: completedSessionsCount,
+    };
+  }
+
+  const [billSubject, { reports }] = await Promise.all([
+    fetchInterviewSubject(subject),
+    fetchCompletedInterviewReports(subject),
+  ]);
+  // 議案は従来どおり、意見のあるレポートの数を数える
+  return { subject: billSubject, reports, sessionsCount: reports.length };
+}
+
+/**
+ * バージョンの対象が、呼び出しで渡された対象と同じかを確かめる
+ *
+ * フェーズの API ルートは body の対象でプロンプトと引用リンクを選ぶので、各フェーズの最初に確かめる
+ */
+async function assertVersionSubject(
+  versionId: string,
+  subject: InterviewSubjectRef
+): Promise<void> {
+  const version = await findVersionById(versionId);
+  if (!version) {
+    throw new Error(`Topic analysis version not found: ${versionId}`);
+  }
+  const versionSubject = subjectRefFromConfig(version);
+  if (
+    versionSubject.kind !== subject.kind ||
+    versionSubject.id !== subject.id
+  ) {
+    throw new Error("バージョンの対象と、指定された対象が一致しません");
+  }
+}
 
 /**
  * Phase 1: データ取得 → トピック抽出 → トピック統合 (Steps 1-3)
  */
 async function runPhase1Steps(
   versionId: string,
-  billId: string
+  subjectRef: InterviewSubjectRef,
+  model: LanguageModel
 ): Promise<PhaseData> {
   // Step 1: データ取得
   await updateVersionStep(versionId, ANALYSIS_STEPS.FETCH_DATA.label);
   console.log("[TopicAnalysis] Step 1: Fetching data...");
-  const [billData, reports] = await Promise.all([
-    fetchBillWithContents(billId),
-    fetchCompletedInterviewReports(billId),
-  ]);
+  await assertVersionSubject(versionId, subjectRef);
+  const { subject, reports, sessionsCount } =
+    await fetchAnalysisSource(subjectRef);
 
-  if (reports.length === 0) {
-    throw new Error("解析対象のインタビューレポートがありません");
+  if (sessionsCount === 0) {
+    throw new Error(NO_REPORTS_MESSAGE);
   }
 
   const flatOpinions: FlatOpinion[] = [];
@@ -68,38 +224,40 @@ async function runPhase1Steps(
         source_message_id: report.opinions[i].source_message_id ?? null,
         source_message_content:
           report.opinions[i].source_message_content ?? null,
+        role: report.role,
+        role_title: report.role_title,
       });
     }
   }
 
   const validSessionIds = [...new Set(reports.map((r) => r.session_id))];
 
-  // Step 2: トピック抽出
+  // Step 2: トピック抽出（意見が0件なら、バッチが無いので LLM を呼ばない）
   await updateVersionStep(versionId, ANALYSIS_STEPS.EXTRACT_TOPICS.label);
   console.log(
     `[TopicAnalysis] Step 2: Extracting topics from ${flatOpinions.length} opinions...`
   );
-  const rawTopics = await extractTopics(
-    flatOpinions,
-    billData.billTitle,
-    billData.billSummary
-  );
+  const rawTopics = await extractTopics(flatOpinions, subject, model);
 
   // Step 3: トピック統合
+  // 議題では、統合するトピックが無ければ LLM を呼ばない（空の一覧から存在しない論点を作らせない。D3 §7）。
+  // 議案は従来どおり呼ぶ
   await updateVersionStep(versionId, ANALYSIS_STEPS.MERGE_TOPICS.label);
   console.log(
     `[TopicAnalysis] Step 3: Merging ${rawTopics.length} raw topics...`
   );
-  const mergedTopicNames = await mergeTopics(rawTopics, billData.billTitle);
+  const mergedTopicNames =
+    subject.ref.kind === "topic" && rawTopics.length === 0
+      ? []
+      : await mergeTopics(rawTopics, subject, model);
 
   return {
     flat_opinions: flatOpinions,
-    bill_title: billData.billTitle,
-    bill_summary: billData.billSummary,
+    ...toPhaseSubjectFields(subject),
     valid_session_ids: validSessionIds,
     raw_topics: rawTopics,
     merged_topic_names: mergedTopicNames,
-    sessions_count: reports.length,
+    sessions_count: sessionsCount,
     opinions_count: flatOpinions.length,
   };
 }
@@ -109,22 +267,25 @@ async function runPhase1Steps(
  */
 async function runPhase2Steps(
   versionId: string,
-  phaseData: PhaseData
+  subjectRef: InterviewSubjectRef,
+  phaseData: PhaseData,
+  model: LanguageModel
 ): Promise<PhaseData> {
+  await assertVersionSubject(versionId, subjectRef);
   const flatOpinions = phaseData.flat_opinions!;
   const mergedTopicNames = phaseData.merged_topic_names!;
-  const billTitle = phaseData.bill_title!;
+  const subject = readPhaseSubject(phaseData, subjectRef);
 
   // Step 4: 意見分類
+  // 議題では、分類先の論点が無ければ LLM を呼ばない（意見が0件のときは、バッチが無いのでもともと呼ばない）
   await updateVersionStep(versionId, ANALYSIS_STEPS.CLASSIFY_OPINIONS.label);
   console.log(
     `[TopicAnalysis] Step 4: Classifying ${flatOpinions.length} opinions into ${mergedTopicNames.length} topics...`
   );
-  const classifications = await classifyOpinions(
-    flatOpinions,
-    mergedTopicNames,
-    billTitle
-  );
+  const classifications =
+    subject.ref.kind === "topic" && mergedTopicNames.length === 0
+      ? []
+      : await classifyOpinions(flatOpinions, mergedTopicNames, subject, model);
 
   return {
     ...phaseData,
@@ -137,12 +298,14 @@ async function runPhase2Steps(
  */
 async function runPhase3Steps(
   versionId: string,
-  billId: string,
-  phaseData: PhaseData
+  subjectRef: InterviewSubjectRef,
+  phaseData: PhaseData,
+  model: LanguageModel
 ): Promise<void> {
+  await assertVersionSubject(versionId, subjectRef);
   const flatOpinions = phaseData.flat_opinions!;
   const mergedTopicNames = phaseData.merged_topic_names!;
-  const billTitle = phaseData.bill_title!;
+  const subject = readPhaseSubject(phaseData, subjectRef);
   const validSessionIds = new Set(phaseData.valid_session_ids!);
   const classifications = phaseData.classifications!;
 
@@ -172,6 +335,13 @@ async function runPhase3Steps(
     (name) => (topicOpinionsMap.get(name)?.length ?? 0) > 0
   );
 
+  // 論点に分類された意見を寄せた回答の数（議題の全体サマリで、回答1件の扱いを決める。D3 §7）
+  const respondentsCount = new Set(
+    activeTopics.flatMap((name) =>
+      (topicOpinionsMap.get(name) ?? []).map((o) => o.session_id)
+    )
+  ).size;
+
   // Step 5: トピックレポート生成
   await updateVersionStep(versionId, ANALYSIS_STEPS.GENERATE_REPORTS.label);
   console.log("[TopicAnalysis] Step 5: Generating topic reports...");
@@ -182,24 +352,26 @@ async function runPhase3Steps(
 
   const topicReports = await generateTopicReports(
     topicInputs,
-    billTitle,
+    subject,
     validSessionIds,
-    billId
+    model
   );
 
   // Step 6: 全体サマリ生成
   await updateVersionStep(versionId, ANALYSIS_STEPS.GENERATE_SUMMARY.label);
   console.log("[TopicAnalysis] Step 6: Generating summary...");
-  const summaryMd = await generateOverallSummary(
-    topicReports.map((r) => ({
+  const summaryMd = await generateOverallSummary({
+    topics: topicReports.map((r) => ({
       name: r.name,
       description_md: r.description_md,
       opinionsCount: topicOpinionsMap.get(r.name)?.length ?? 0,
     })),
-    billTitle,
-    flatOpinions.length,
-    phaseData.sessions_count!
-  );
+    subject,
+    totalOpinionsCount: flatOpinions.length,
+    totalSessionsCount: phaseData.sessions_count!,
+    respondentsCount,
+    model,
+  });
 
   // Step 7: 結果保存
   await updateVersionStep(versionId, ANALYSIS_STEPS.SAVE_RESULTS.label);
@@ -263,11 +435,16 @@ async function runPhase3Steps(
  */
 export async function executePhase1(
   versionId: string,
-  billId: string
+  subject: InterviewSubjectRef,
+  deps?: TopicAnalysisDeps
 ): Promise<void> {
   try {
     await updateVersionStatus(versionId, "running");
-    const phaseData = await runPhase1Steps(versionId, billId);
+    const phaseData = await runPhase1Steps(
+      versionId,
+      subject,
+      resolveModel(deps)
+    );
     await savePhaseData(versionId, phaseData);
     console.log(`[TopicAnalysis] Phase 1 completed. Version: ${versionId}`);
   } catch (error) {
@@ -282,10 +459,19 @@ export async function executePhase1(
 /**
  * Phase 2 を実行し、結果を phase_data に保存する
  */
-export async function executePhase2(versionId: string): Promise<void> {
+export async function executePhase2(
+  versionId: string,
+  subject: InterviewSubjectRef,
+  deps?: TopicAnalysisDeps
+): Promise<void> {
   try {
     const phaseData = await loadPhaseData(versionId);
-    const updatedPhaseData = await runPhase2Steps(versionId, phaseData);
+    const updatedPhaseData = await runPhase2Steps(
+      versionId,
+      subject,
+      phaseData,
+      resolveModel(deps)
+    );
     await savePhaseData(versionId, updatedPhaseData);
     console.log(`[TopicAnalysis] Phase 2 completed. Version: ${versionId}`);
   } catch (error) {
@@ -302,11 +488,12 @@ export async function executePhase2(versionId: string): Promise<void> {
  */
 export async function executePhase3(
   versionId: string,
-  billId: string
+  subject: InterviewSubjectRef,
+  deps?: TopicAnalysisDeps
 ): Promise<void> {
   try {
     const phaseData = await loadPhaseData(versionId);
-    await runPhase3Steps(versionId, billId, phaseData);
+    await runPhase3Steps(versionId, subject, phaseData, resolveModel(deps));
     console.log(`[TopicAnalysis] Phase 3 completed. Version: ${versionId}`);
   } catch (error) {
     console.error("[TopicAnalysis] Phase 3 failed:", error);
@@ -322,14 +509,21 @@ export async function executePhase3(
  */
 export async function executeAnalysisPipeline(
   versionId: string,
-  billId: string
+  subject: InterviewSubjectRef,
+  deps?: TopicAnalysisDeps
 ) {
+  const model = resolveModel(deps);
   try {
     await updateVersionStatus(versionId, "running");
 
-    const phase1Data = await runPhase1Steps(versionId, billId);
-    const phase2Data = await runPhase2Steps(versionId, phase1Data);
-    await runPhase3Steps(versionId, billId, phase2Data);
+    const phase1Data = await runPhase1Steps(versionId, subject, model);
+    const phase2Data = await runPhase2Steps(
+      versionId,
+      subject,
+      phase1Data,
+      model
+    );
+    await runPhase3Steps(versionId, subject, phase2Data, model);
 
     console.log(
       `[TopicAnalysis] Completed successfully. Version: ${versionId}`

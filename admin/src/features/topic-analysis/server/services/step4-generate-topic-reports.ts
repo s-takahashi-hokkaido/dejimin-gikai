@@ -1,14 +1,15 @@
 import "server-only";
 
-import { openai } from "@ai-sdk/openai";
-import { generateObject } from "ai";
+import { generateObject, type LanguageModel } from "ai";
 import { OPENAI_STRUCTURED_OUTPUT_OPTIONS } from "@/lib/ai/models";
-import {
-  TOPIC_ANALYSIS_MAX_CONCURRENCY,
-  TOPIC_ANALYSIS_MODEL,
-} from "../../shared/constants";
+import { TOPIC_ANALYSIS_MAX_CONCURRENCY } from "../../shared/constants";
 import { topicReportSchema } from "../../shared/schemas";
-import type { FlatOpinion, RepresentativeOpinion } from "../../shared/types";
+import type {
+  AnalysisSubject,
+  FlatOpinion,
+  RepresentativeOpinion,
+} from "../../shared/types";
+import { buildTopicReportPrompt } from "../../shared/utils/build-topic-analysis-prompts";
 import { validateAndReplaceReferences } from "../utils/validate-references";
 
 type TopicReportInput = {
@@ -30,15 +31,14 @@ type TopicReportOutput = {
  */
 export async function generateTopicReports(
   topics: TopicReportInput[],
-  billTitle: string,
+  subject: AnalysisSubject,
   validSessionIds: Set<string>,
-  billId: string
+  model: LanguageModel
 ): Promise<TopicReportOutput[]> {
   const results = await runWithConcurrency(
     topics,
     TOPIC_ANALYSIS_MAX_CONCURRENCY,
-    (topic) =>
-      generateSingleTopicReport(topic, billTitle, validSessionIds, billId)
+    (topic) => generateSingleTopicReport(topic, subject, validSessionIds, model)
   );
 
   return results;
@@ -46,44 +46,15 @@ export async function generateTopicReports(
 
 async function generateSingleTopicReport(
   input: TopicReportInput,
-  billTitle: string,
+  subject: AnalysisSubject,
   validSessionIds: Set<string>,
-  billId: string
+  model: LanguageModel
 ): Promise<TopicReportOutput> {
-  const opinionsText = input.opinions
-    .map((o) => `[session:${o.session_id}] ${o.title}\n${o.content}`)
-    .join("\n\n");
-
-  const sessionIds = [...new Set(input.opinions.map((o) => o.session_id))];
-  const sessionList = sessionIds.map((id, i) => `  ${i + 1}. ${id}`).join("\n");
-
   const result = await generateObject({
-    model: openai(TOPIC_ANALYSIS_MODEL),
+    model,
     providerOptions: OPENAI_STRUCTURED_OUTPUT_OPTIONS,
     schema: topicReportSchema,
-    prompt: `あなたは市民意見の分析レポートを作成します。
-
-## 法案
-${billTitle}
-
-## トピック
-${input.topicName}
-
-## タスク
-このトピックに分類された以下の意見群をもとに、トピックの説明文を作成してください。
-
-### ルール
-- description はmarkdown形式で記述してください
-- 意見を引用・参照する箇所には [ref:N] マーカーを付けてください（Nは references 配列のインデックス+1）
-- references には実際に参照した session_id を記載してください
-- representative_opinions には、このトピックを代表する意見を最大5件選んでください
-- representative_opinions の session_id, opinion_title, opinion_content は元の意見から正確にコピーしてください
-
-### 利用可能なセッションID
-${sessionList}
-
-## このトピックに分類された意見
-${opinionsText}`,
+    prompt: buildTopicReportPrompt(subject, input.topicName, input.opinions),
   });
 
   const report = result.object;
@@ -93,7 +64,7 @@ ${opinionsText}`,
     report.description,
     report.references,
     validSessionIds,
-    billId
+    subject.ref
   );
 
   // representative_opinions から無効な session_id を除去

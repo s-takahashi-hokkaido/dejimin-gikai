@@ -1,10 +1,19 @@
 import "server-only";
 
-import { openai } from "@ai-sdk/openai";
-import { generateObject } from "ai";
+import { generateObject, type LanguageModel } from "ai";
 import { OPENAI_STRUCTURED_OUTPUT_OPTIONS } from "@/lib/ai/models";
-import { TOPIC_ANALYSIS_MODEL } from "../../shared/constants";
-import { overallSummarySchema } from "../../shared/schemas";
+import {
+  overallSummarySchema,
+  topicOverallSummarySchema,
+  topicOverviewOnlySchema,
+} from "../../shared/schemas";
+import type { AnalysisSubject } from "../../shared/types";
+import { composeTopicSummaryMarkdown } from "../../shared/utils/compose-topic-summary-markdown";
+import { planTopicSummary } from "../../shared/utils/plan-topic-summary";
+import {
+  buildBillOverallSummaryPrompt,
+  buildTopicOverallSummaryPrompt,
+} from "../../shared/utils/build-topic-analysis-prompts";
 
 type TopicSummaryInput = {
   name: string;
@@ -12,50 +21,98 @@ type TopicSummaryInput = {
   opinionsCount: number;
 };
 
+interface GenerateOverallSummaryParams {
+  topics: TopicSummaryInput[];
+  subject: AnalysisSubject;
+  totalOpinionsCount: number;
+  totalSessionsCount: number;
+  /** 論点に分類された意見を寄せた回答（インタビュー）の数。議題で、回答1件の扱いを決めるのに使う */
+  respondentsCount: number;
+  model: LanguageModel;
+}
+
 /**
  * Step 5: 全体サマリを生成する
  *
- * 全トピックのレポートをもとに、分析全体の要約文を生成する
+ * 全トピックのレポートをもとに、分析全体の要約文を生成する。
+ * 戻り値は topic_analysis_versions.summary_md に保存する Markdown。
+ * - 議案: 従来どおり、1つの文章を書かせる
+ * - 議題: 全体像・一致している点・割れている点の3欄を書かせ、1つの Markdown に組み立てる（D3 §6-3）
  */
 export async function generateOverallSummary(
-  topics: TopicSummaryInput[],
-  billTitle: string,
-  totalOpinionsCount: number,
-  totalSessionsCount: number
+  params: GenerateOverallSummaryParams
 ): Promise<string> {
-  const topicsList = topics
-    .map(
-      (t, i) =>
-        `### ${i + 1}. ${t.name}（関連意見: ${t.opinionsCount}件）\n${t.description_md}`
-    )
-    .join("\n\n");
+  if (params.subject.ref.kind === "topic") {
+    return generateTopicOverallSummary(params);
+  }
 
   const result = await generateObject({
-    model: openai(TOPIC_ANALYSIS_MODEL),
+    model: params.model,
     providerOptions: OPENAI_STRUCTURED_OUTPUT_OPTIONS,
     schema: overallSummarySchema,
-    prompt: `あなたは市民意見の分析レポートの全体サマリを作成します。
-
-## 法案
-${billTitle}
-
-## 分析概要
-- 総セッション数: ${totalSessionsCount}
-- 総意見数: ${totalOpinionsCount}
-- 抽出トピック数: ${topics.length}
-
-## タスク
-以下の各トピックのレポートをもとに、分析全体のサマリ文章を作成してください。
-
-### ルール
-- markdown形式で記述してください。ただし見出し（#, ##, ### など）は使わず、段落と太字（**）のみで構成してください
-- 市民意見の全体的な傾向を簡潔にまとめてください
-- 特に多くの意見が集まったトピックや、対立する意見が見られるトピックに注目してください
-- 数値（意見数、セッション数）を適切に引用してください
-
-## トピック別レポート
-${topicsList}`,
+    prompt: buildBillOverallSummaryPrompt({
+      subject: params.subject,
+      topics: params.topics,
+      opinionsCount: params.totalOpinionsCount,
+      sessionsCount: params.totalSessionsCount,
+    }),
   });
 
   return result.object.summary;
+}
+
+/**
+ * 議題の全体サマリ
+ *
+ * 3欄はどれも空を許さないスキーマで検証する。欄が欠けた・空だった出力は generateObject が例外にするので、
+ * その分析は失敗になる（機能設計 §2 の決定 10。P9 の自動再実行の対象）。
+ * 回答が少ないときは、件数に応じて LLM を呼ぶ欄を減らす（D3 §7）。
+ */
+async function generateTopicOverallSummary({
+  topics,
+  subject,
+  totalOpinionsCount,
+  totalSessionsCount,
+  respondentsCount,
+  model,
+}: GenerateOverallSummaryParams): Promise<string> {
+  const plan = planTopicSummary({
+    opinionsCount: totalOpinionsCount,
+    activeTopicsCount: topics.length,
+    respondentsCount,
+  });
+
+  if (plan.kind === "fixed") {
+    return composeTopicSummaryMarkdown(plan.summary);
+  }
+
+  const prompt = buildTopicOverallSummaryPrompt({
+    subject,
+    topics,
+    opinionsCount: totalOpinionsCount,
+    sessionsCount: totalSessionsCount,
+    mode: plan.kind,
+  });
+
+  if (plan.kind === "overview_only") {
+    const { object } = await generateObject({
+      model,
+      providerOptions: OPENAI_STRUCTURED_OUTPUT_OPTIONS,
+      schema: topicOverviewOnlySchema,
+      prompt,
+    });
+    return composeTopicSummaryMarkdown({
+      overview: object.overview,
+      agreements: plan.agreements,
+      disagreements: plan.disagreements,
+    });
+  }
+
+  const { object } = await generateObject({
+    model,
+    providerOptions: OPENAI_STRUCTURED_OUTPUT_OPTIONS,
+    schema: topicOverallSummarySchema,
+    prompt,
+  });
+  return composeTopicSummaryMarkdown(object);
 }

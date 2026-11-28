@@ -1,3 +1,6 @@
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
+import { responseDetailPath } from "@/features/interview-reports/shared/utils/response-paths";
+
 /**
  * LLM生成のdescription_md内の[ref:N]マーカーを検証・置換する純粋関数
  *
@@ -7,12 +10,16 @@
  * 4. 有効な[ref:N]を「(インタビュー#N)」形式（markdownリンク付き、丸括弧で囲む）に変換
  *    - 単独ref: `(インタビュー#1)`
  *    - 複数ref（カンマ区切りまたは連続）: `(インタビュー#1, インタビュー#4)`
+ *
+ * リンク先は admin の回答の詳細（議案: `/bills/{id}/reports/{sessionId}` ／
+ * 議題: `/plaza-topics/{id}/responses/{sessionId}`）。web で議題のレポートを表示するとき（P10）は、
+ * このパスからセッションを読み取り、web の個別レポート（本人が公開に同意したもの）へ張り替えるか、リンクを外す。
  */
 export function validateAndReplaceReferences(
   descriptionMd: string,
   references: Array<{ ref_id: number; session_id: string }>,
   validSessionIds: Set<string>,
-  billId: string
+  subject: InterviewSubjectRef
 ): {
   cleanedMd: string;
   validReferences: Array<{ ref_id: number; session_id: string }>;
@@ -36,7 +43,7 @@ export function validateAndReplaceReferences(
           if (!ref) {
             return null;
           }
-          return `[インタビュー#${refId}](/bills/${billId}/reports/${ref.session_id})`;
+          return `[インタビュー#${refId}](${responseDetailPath(subject, ref.session_id)})`;
         })
         .filter(Boolean);
       if (replaced.length === 0) {

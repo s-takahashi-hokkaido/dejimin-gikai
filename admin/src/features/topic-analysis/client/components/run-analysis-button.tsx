@@ -106,7 +106,7 @@ export function RunAnalysisButton({ billId }: RunAnalysisButtonProps) {
       const response = await fetch("/api/topic-analysis/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ billId }),
+        body: JSON.stringify({ subject: { kind: "bill", id: billId } }),
       });
 
       const data = await response.json();

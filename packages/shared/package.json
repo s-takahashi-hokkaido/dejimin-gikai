@@ -26,6 +26,10 @@
     "./interview-subject": {
       "types": "./src/interview-subject/interview-subject.ts",
       "default": "./src/interview-subject/interview-subject.ts"
+    },
+    "./topic-report": {
+      "types": "./src/topic-report/topic-report.ts",
+      "default": "./src/topic-report/topic-report.ts"
     }
   },
   "devDependencies": {

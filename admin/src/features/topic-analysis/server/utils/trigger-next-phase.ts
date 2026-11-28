@@ -1,16 +1,18 @@
 import "server-only";
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { resolveAdminBaseUrl } from "@/lib/utils/resolve-admin-base-url";
 
 /**
  * 次フェーズのAPI routeを内部fetchで起動する
  *
  * REVALIDATE_SECRET を Bearer token として使用し、
- * 自己呼び出しURLは ADMIN_INTERNAL_URL（未設定なら NEXT_PUBLIC_APP_URL）を使用する
+ * 自己呼び出しURLは ADMIN_INTERNAL_URL（未設定なら NEXT_PUBLIC_APP_URL）を使用する。
+ * body は `{ versionId, subject }`（対象は議案か議題。D2 §6-5）
  */
 export async function triggerNextPhase(
   phase: 1 | 2 | 3,
   versionId: string,
-  billId: string
+  subject: InterviewSubjectRef
 ): Promise<void> {
   const baseUrl = resolveAdminBaseUrl(
     process.env.ADMIN_INTERNAL_URL,
@@ -34,7 +36,13 @@ export async function triggerNextPhase(
       "Content-Type": "application/json",
       Authorization: `Bearer ${secret}`,
     },
-    body: JSON.stringify({ versionId, billId }),
+    // 議案のときは旧形式の billId も送る。デプロイの途中で古い版のフェーズが受けても、
+    // 次のフェーズへ対象を渡せるようにするため（古い版は billId だけを読む）
+    body: JSON.stringify({
+      versionId,
+      subject,
+      ...(subject.kind === "bill" ? { billId: subject.id } : {}),
+    }),
   });
 
   if (!response.ok) {
