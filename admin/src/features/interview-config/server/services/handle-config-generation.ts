@@ -18,8 +18,8 @@ import {
 } from "../../shared/schemas";
 import { getInterviewConfigById } from "../loaders/get-interview-config";
 import { buildConfigGenerationPrompt } from "../utils/build-config-generation-prompt";
-import { buildTopicConfigGenerationPrompt } from "../utils/build-topic-config-generation-prompt";
 import type { ExistingQuestion } from "../utils/config-generation-prompt-parts";
+import { buildTopicConfigGenerationPrompt } from "../utils/build-topic-config-generation-prompt";
 
 /** 設定の AI 生成に使うモデル（利用量のコスト計算にも使う） */
 export const CONFIG_GENERATION_MODEL = AI_MODELS.gpt5_2;

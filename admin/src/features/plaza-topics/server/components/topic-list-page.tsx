@@ -7,11 +7,11 @@ import { TopicStatusBadge } from "../../client/components/topic-status-badge";
 import type { PlazaTopicSummary } from "../../shared/types/plaza-topic";
 import type { TopicGroup } from "../../shared/utils/build-topic-list";
 import { formatTopicAuthor } from "../../shared/utils/format-topic-author";
+import { TOPIC_STATUS_LABELS } from "../../shared/utils/topic-status";
 import {
   canCreateTopic,
   type TopicActor,
 } from "../../shared/utils/topic-permissions";
-import { TOPIC_STATUS_LABELS } from "../../shared/utils/topic-status";
 import { loadTopicListSections } from "../loaders/load-plaza-topics";
 
 /** 一覧の1件に出す日時（状態ごとに、いちばん気にする日時） */

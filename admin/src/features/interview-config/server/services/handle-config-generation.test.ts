@@ -7,7 +7,6 @@ vi.hoisted(() => {
   process.env.NEXT_PUBLIC_SUPABASE_URL ??= "http://127.0.0.1:54121";
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "test-anon-key";
 });
-
 import {
   CONFIG_GENERATION_MODEL,
   handleConfigGeneration,
