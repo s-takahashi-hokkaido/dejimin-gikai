@@ -2,6 +2,7 @@
 
 import { Menu } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
   Popover,
@@ -10,6 +11,7 @@ import {
 } from "@/components/ui/popover";
 import { RubyToggle } from "@/lib/rubyful";
 import { TextSizeToggle } from "@/lib/text-size/text-size-toggle";
+import { SiteSectionSwitch } from "./site-section-switch";
 
 const NAV_LINKS = [
   { href: "/", label: "トップページ" },
@@ -18,6 +20,8 @@ const NAV_LINKS = [
 ] as const;
 
 export function HamburgerMenu() {
+  const pathname = usePathname();
+
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -30,7 +34,12 @@ export function HamburgerMenu() {
           <Menu className="h-5 w-5" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-52" align="end">
+      <PopoverContent className="w-60" align="end">
+        {/* 広場が無効な間と、インタビューのチャットの画面では何も出さない */}
+        <SiteSectionSwitch
+          pathname={pathname}
+          className="mb-3 flex w-full [&>a]:flex-1 [&>a]:text-center"
+        />
         <nav className="flex flex-col">
           <ul className="flex flex-col divide-y divide-mirai-border">
             {NAV_LINKS.map(({ href, label }) => (

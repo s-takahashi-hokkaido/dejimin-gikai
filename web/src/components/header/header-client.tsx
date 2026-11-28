@@ -9,6 +9,7 @@ import type { DifficultyLevelEnum } from "@/features/bill-difficulty/shared/type
 import { InterviewHeaderActions } from "@/features/interview-session/client/components/interview-header-actions";
 import { isInterviewPage, isMainPage } from "@/lib/page-layout-utils";
 import { HamburgerMenu } from "./hamburger-menu";
+import { SiteSectionSwitch } from "./site-section-switch";
 
 interface HeaderClientProps {
   difficultyLevel: DifficultyLevelEnum;
@@ -40,6 +41,15 @@ export function HeaderClient({ difficultyLevel }: HeaderClientProps) {
               </div>
             </Link>
           </div>
+
+          {/*
+            議会と AIインタビュー広場の切り替え。スマホの幅では右のボタン群と並ばないので、メニューの中に出す。
+            インタビューのチャットの画面では出さない（SiteSectionSwitch の中で判定する）
+          */}
+          <SiteSectionSwitch
+            pathname={pathname}
+            className="mx-3 hidden sm:inline-flex"
+          />
 
           {/* Navigation */}
           <nav
