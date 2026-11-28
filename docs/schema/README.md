@@ -62,6 +62,7 @@
 | public.hook_before_user_created | jsonb | event jsonb | FUNCTION |
 | public.guard_interview_topic_update | trigger |  | FUNCTION |
 | public.delete_draft_interview_topics_of_author | trigger |  | FUNCTION |
+| public.guard_interview_topic_with_responses | trigger |  | FUNCTION |
 
 ## Enums
 
