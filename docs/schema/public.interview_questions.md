@@ -37,6 +37,7 @@
 | Name | Definition |
 | ---- | ---------- |
 | update_interview_questions_updated_at | CREATE TRIGGER update_interview_questions_updated_at BEFORE UPDATE ON public.interview_questions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column() |
+| interview_questions_guard_topic_content | CREATE TRIGGER interview_questions_guard_topic_content BEFORE INSERT OR DELETE OR UPDATE ON public.interview_questions FOR EACH ROW EXECUTE FUNCTION guard_topic_interview_content() |
 
 ## Relations
 

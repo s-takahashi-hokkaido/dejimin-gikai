@@ -24,12 +24,22 @@ export type TopicAccessTarget = {
 };
 
 /**
- * 作成者が編集・削除できる状態
+ * 判定に使う、議題の外の情報
  *
- * 回答が始まる前のオープン中の議題も編集・削除できる（機能設計 §3）が、
- * 「回答が始まったか」の判定と一緒に P3 で足す。それまでは下書きだけ。
+ * 「回答が始まった」は、その議題のインタビュー設定にインタビューセッションが1件でもあること
+ * （機能設計 §3。完了を待たない）。
  */
-const MUTABLE_STATUSES: readonly TopicStatus[] = ["draft"];
+export type TopicResponseState = {
+  hasResponses: boolean;
+};
+
+/**
+ * 作成者が編集・削除できる状態（機能設計 §3）
+ *
+ * 下書きと、回答が始まる前のオープン中の議題。クローズした議題は変えられない。
+ * 回答が始まったら、オープン中でも変えられない（設計思想 2-7）。
+ */
+export const TOPIC_MUTABLE_STATUSES: readonly TopicStatus[] = ["draft", "open"];
 
 /** 議題を出せるロールか（議員と出馬者。運営者は出せない。K3） */
 export function canCreateTopic(role: AdminRole): boolean {
@@ -63,8 +73,12 @@ export function canViewTopic(
   return topic.status !== "draft";
 }
 
-/** 作成者として変更（編集・削除）できるか。できなければ理由を返す */
-function validateAuthorMutation(
+/**
+ * 自分の議題を作成者として操作できる人か。できなければ理由を返す
+ *
+ * ロールは操作する時点のものを見る。出馬者が当選して議員になっても、自分の議題をそのまま操作できる（K8）。
+ */
+export function validateTopicAuthor(
   actor: TopicActor,
   topic: TopicAccessTarget,
   verb: string
@@ -75,8 +89,25 @@ function validateAuthorMutation(
   if (!isOwnTopic(actor, topic)) {
     return `自分の議題だけ${verb}できます`;
   }
-  if (!MUTABLE_STATUSES.includes(topic.status)) {
-    return `下書きの議題だけ${verb}できます`;
+  return null;
+}
+
+/** 作成者として変更（編集・削除）できるか。できなければ理由を返す */
+function validateAuthorMutation(
+  actor: TopicActor,
+  topic: TopicAccessTarget,
+  { hasResponses }: TopicResponseState,
+  verb: string
+): string | null {
+  const denied = validateTopicAuthor(actor, topic, verb);
+  if (denied) {
+    return denied;
+  }
+  if (!TOPIC_MUTABLE_STATUSES.includes(topic.status)) {
+    return `クローズした議題は${verb}できません`;
+  }
+  if (hasResponses) {
+    return `回答が始まった議題は${verb}できません`;
   }
   return null;
 }
@@ -84,29 +115,33 @@ function validateAuthorMutation(
 /** 議題を編集できるか。できなければ理由を返す（できるなら null） */
 export function validateTopicEdit(
   actor: TopicActor,
-  topic: TopicAccessTarget
+  topic: TopicAccessTarget,
+  state: TopicResponseState
 ): string | null {
-  return validateAuthorMutation(actor, topic, "編集");
+  return validateAuthorMutation(actor, topic, state, "編集");
 }
 
 /** 議題を削除できるか。できなければ理由を返す（できるなら null） */
 export function validateTopicDeletion(
   actor: TopicActor,
-  topic: TopicAccessTarget
+  topic: TopicAccessTarget,
+  state: TopicResponseState
 ): string | null {
-  return validateAuthorMutation(actor, topic, "削除");
+  return validateAuthorMutation(actor, topic, state, "削除");
 }
 
 export function canEditTopic(
   actor: TopicActor,
-  topic: TopicAccessTarget
+  topic: TopicAccessTarget,
+  state: TopicResponseState
 ): boolean {
-  return validateTopicEdit(actor, topic) === null;
+  return validateTopicEdit(actor, topic, state) === null;
 }
 
 export function canDeleteTopic(
   actor: TopicActor,
-  topic: TopicAccessTarget
+  topic: TopicAccessTarget,
+  state: TopicResponseState
 ): boolean {
-  return validateTopicDeletion(actor, topic) === null;
+  return validateTopicDeletion(actor, topic, state) === null;
 }

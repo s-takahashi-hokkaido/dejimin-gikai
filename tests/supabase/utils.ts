@@ -424,9 +424,24 @@ export async function createTestInterviewTopic(
   return data;
 }
 
-/** テスト用 interview_topic を削除（CASCADE でインタビュー設定・論点分析も削除） */
+/**
+ * テスト用 interview_topic を削除（CASCADE でインタビュー設定・論点分析も削除）
+ *
+ * 回答（セッション）がある議題は DB のトリガーで削除できないので、先にセッションを消す。
+ */
 export async function cleanupTestInterviewTopic(
   topicId: string
 ): Promise<void> {
+  const { data: configs } = await adminClient
+    .from("interview_configs")
+    .select("id")
+    .eq("interview_topic_id", topicId);
+  const configIds = (configs ?? []).map((config) => config.id);
+  if (configIds.length > 0) {
+    await adminClient
+      .from("interview_sessions")
+      .delete()
+      .in("interview_config_id", configIds);
+  }
   await adminClient.from("interview_topics").delete().eq("id", topicId);
 }

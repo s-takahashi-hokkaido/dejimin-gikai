@@ -1,9 +1,11 @@
+import type { TopicStatus } from "../types/plaza-topic";
 import {
   canCreateTopic,
   canEditTopic,
   isOwnTopic,
   type TopicAccessTarget,
   type TopicActor,
+  type TopicResponseState,
 } from "./topic-permissions";
 
 /**
@@ -118,13 +120,13 @@ export function buildTopicInterviewConfigRecord(
 /**
  * 議題のインタビュー設定（テーマ・質問・目安時間）を変えられるか。できなければ理由を返す
  *
- * 議題の本文と同じ条件（自分の議題で、編集できる状態）に加えて、回答が始まっていないこと。
+ * 議題の本文と同じ条件（機能設計 §2 の13）。自分の議題で、クローズしておらず、回答が始まっていないこと。
  * 「回答が始まった」は、その議題の設定にインタビューセッションが1件でもあること（D2 §6-2）。
  */
 export function validateTopicInterviewConfigEdit(
   actor: TopicActor,
   topic: TopicAccessTarget,
-  { hasResponses }: { hasResponses: boolean }
+  { hasResponses }: TopicResponseState
 ): string | null {
   if (!canCreateTopic(actor.role)) {
     return "インタビュー設定を変更できるのは議員と出馬者だけです";
@@ -133,11 +135,33 @@ export function validateTopicInterviewConfigEdit(
     return "自分の議題のインタビュー設定だけ変更できます";
   }
   // ロールと作成者は上で確かめたので、ここで落ちるのは議題の状態による
-  if (!canEditTopic(actor, topic)) {
-    return "下書きの議題のインタビュー設定だけ変更できます";
+  if (!canEditTopic(actor, topic, { hasResponses: false })) {
+    return "クローズした議題のインタビュー設定は変更できません";
   }
   if (hasResponses) {
     return "回答が始まった議題のインタビュー設定は変更できません";
+  }
+  return null;
+}
+
+/**
+ * 保存しようとしている設定の中身が、議題の状態に合っているか。合っていなければ理由を返す
+ *
+ * オープン中の議題は、オープンの条件（テーマと質問があること）を保存で崩さないよう、空にできない。
+ * 数を渡したものだけを確かめる（テーマの保存と質問の保存は別の操作のため）。
+ */
+export function validateTopicInterviewContent(
+  status: TopicStatus,
+  counts: { themesCount?: number; questionsCount?: number }
+): string | null {
+  if (status !== "open") {
+    return null;
+  }
+  if (counts.themesCount === 0) {
+    return "オープン中の議題は、テーマを空にできません";
+  }
+  if (counts.questionsCount === 0) {
+    return "オープン中の議題は、質問を空にできません";
   }
   return null;
 }

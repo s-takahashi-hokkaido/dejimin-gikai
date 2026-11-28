@@ -11,6 +11,7 @@ export const WEB_CACHE_TAGS = {
   COUNCIL_SESSIONS: "council-sessions",
   DIET_SESSIONS: "diet-sessions",
   INTERVIEW_CONFIGS: "interview-configs",
+  PLAZA_TOPICS: "plaza-topics",
   PUBLIC_INTERVIEW_REPORTS: "public-interview-reports",
 } as const;
 

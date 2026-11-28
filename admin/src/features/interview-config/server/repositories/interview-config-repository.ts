@@ -1,7 +1,9 @@
 import "server-only";
 
 import { createAdminClient } from "@dejimin-gikai/supabase";
+import { isDbRuleViolation } from "@/lib/utils/db-rule-violation";
 import type { InterviewConfig, InterviewQuestion } from "../../shared/types";
+import type { prepareQuestionsForInsert } from "../../shared/utils/prepare-questions-for-insert";
 
 export async function findInterviewConfigsByBillId(
   billId: string
@@ -289,6 +291,10 @@ export async function upsertTopicInterviewConfigRecord(
     .select("id")
     .single();
 
+  // 回答が始まった後の変更や、オープン中にテーマを空にする変更は DB のトリガーが止める。その理由は画面に出せる
+  if (isDbRuleViolation(error)) {
+    throw new Error(error.message, { cause: error });
+  }
   if (error) {
     throw new Error(
       `Failed to update topic interview config: ${error.message}`
@@ -296,6 +302,32 @@ export async function upsertTopicInterviewConfigRecord(
   }
 
   return data;
+}
+
+/**
+ * 議題の設定の質問を、渡した並びに置き換える
+ *
+ * 消してから入れ直すのを、DB の関数 replace_topic_interview_questions で1つのトランザクションにまとめる。
+ * 入れ直しに失敗しても、前の質問が残る。回答が始まった議題や、オープン中の議題を質問なしにする置き換えは、DB が止める。
+ */
+export async function replaceTopicInterviewQuestions(
+  configId: string,
+  questions: ReturnType<typeof prepareQuestionsForInsert>
+): Promise<void> {
+  const supabase = createAdminClient();
+  const { error } = await supabase.rpc("replace_topic_interview_questions", {
+    p_config_id: configId,
+    p_questions: questions,
+  });
+
+  if (isDbRuleViolation(error)) {
+    throw new Error(error.message, { cause: error });
+  }
+  if (error) {
+    throw new Error(
+      `Failed to replace topic interview questions: ${error.message}`
+    );
+  }
 }
 
 /**

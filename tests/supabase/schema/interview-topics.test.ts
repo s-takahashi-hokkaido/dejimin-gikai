@@ -376,7 +376,7 @@ describe("interview_topics: 状態の遷移とオープン後に固定する列"
     ).toBe(CHECK_VIOLATION);
   });
 
-  it("オープン中でもタイトルと本文は更新できる（回答が始まる前の編集。判定はアプリ層）", async () => {
+  it("オープン中でもタイトルと本文は更新できる（回答が始まる前の編集。回答後のロックは interview-topics-lifecycle.test.ts）", async () => {
     const topic = await createTopic(legislatorA.id, openTopicColumns());
     expect(
       await updateTopic(topic.id, {

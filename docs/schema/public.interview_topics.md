@@ -62,6 +62,8 @@ AIインタビュー広場の議題（議員・候補者が出す問い。議案
 | update_interview_topics_updated_at | CREATE TRIGGER update_interview_topics_updated_at BEFORE UPDATE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION update_updated_at_column() |
 | interview_topics_guard_update | CREATE TRIGGER interview_topics_guard_update BEFORE UPDATE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION guard_interview_topic_update() |
 | interview_topics_audit_log | CREATE TRIGGER interview_topics_audit_log AFTER INSERT OR DELETE OR UPDATE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION record_admin_audit_log() |
+| interview_topics_guard_update_with_responses | CREATE TRIGGER interview_topics_guard_update_with_responses BEFORE UPDATE OF title, body_md ON public.interview_topics FOR EACH ROW WHEN (((new.title IS DISTINCT FROM old.title) OR (new.body_md IS DISTINCT FROM old.body_md))) EXECUTE FUNCTION guard_interview_topic_with_responses() |
+| interview_topics_guard_delete_with_responses | CREATE TRIGGER interview_topics_guard_delete_with_responses BEFORE DELETE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION guard_interview_topic_with_responses() |
 
 ## Relations
 

@@ -2459,6 +2459,10 @@
         {
           "name": "update_interview_configs_updated_at",
           "def": "CREATE TRIGGER update_interview_configs_updated_at BEFORE UPDATE ON public.interview_configs FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()"
+        },
+        {
+          "name": "interview_configs_guard_topic_content",
+          "def": "CREATE TRIGGER interview_configs_guard_topic_content BEFORE UPDATE ON public.interview_configs FOR EACH ROW WHEN (((old.interview_topic_id IS NOT NULL) AND ((to_jsonb(new.*) - 'updated_at'::text) IS DISTINCT FROM (to_jsonb(old.*) - 'updated_at'::text)))) EXECUTE FUNCTION guard_topic_interview_content()"
         }
       ]
     },
@@ -2664,6 +2668,10 @@
         {
           "name": "update_interview_questions_updated_at",
           "def": "CREATE TRIGGER update_interview_questions_updated_at BEFORE UPDATE ON public.interview_questions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()"
+        },
+        {
+          "name": "interview_questions_guard_topic_content",
+          "def": "CREATE TRIGGER interview_questions_guard_topic_content BEFORE INSERT OR DELETE OR UPDATE ON public.interview_questions FOR EACH ROW EXECUTE FUNCTION guard_topic_interview_content()"
         }
       ]
     },
@@ -5288,6 +5296,14 @@
         {
           "name": "interview_topics_audit_log",
           "def": "CREATE TRIGGER interview_topics_audit_log AFTER INSERT OR DELETE OR UPDATE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION record_admin_audit_log()"
+        },
+        {
+          "name": "interview_topics_guard_update_with_responses",
+          "def": "CREATE TRIGGER interview_topics_guard_update_with_responses BEFORE UPDATE OF title, body_md ON public.interview_topics FOR EACH ROW WHEN (((new.title IS DISTINCT FROM old.title) OR (new.body_md IS DISTINCT FROM old.body_md))) EXECUTE FUNCTION guard_interview_topic_with_responses()"
+        },
+        {
+          "name": "interview_topics_guard_delete_with_responses",
+          "def": "CREATE TRIGGER interview_topics_guard_delete_with_responses BEFORE DELETE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION guard_interview_topic_with_responses()"
         }
       ]
     }
@@ -5892,6 +5908,30 @@
       "name": "public.delete_draft_interview_topics_of_author",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guard_interview_topic_with_responses",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guard_topic_interview_content",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.replace_topic_interview_questions",
+      "return_type": "void",
+      "arguments": "p_config_id uuid, p_questions jsonb",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.open_interview_topic",
+      "return_type": "text",
+      "arguments": "p_topic_id uuid, p_author_user_id uuid, p_opened_at timestamp with time zone, p_closes_at timestamp with time zone, p_author_display_name text, p_author_role text, p_author_faction_name text DEFAULT NULL::text",
       "type": "FUNCTION"
     }
   ],

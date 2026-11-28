@@ -7,12 +7,12 @@ export type TopicInterviewConfigSummary = {
   hasResponses: boolean;
 };
 
-/** 要約を1行の文にする。設定がまだ無ければ、オープンに質問が要ることを伝える */
+/** 要約を1行の文にする。設定がまだ無ければ、オープンにテーマと質問が要ることを伝える */
 export function describeTopicInterviewConfig(
   summary: TopicInterviewConfigSummary | null
 ): string {
   if (!summary) {
-    return "まだありません。オープンするには、インタビューの質問が必要です。";
+    return "まだありません。オープンするには、テーマと質問が必要です。";
   }
   const duration =
     summary.estimatedDuration !== null

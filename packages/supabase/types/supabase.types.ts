@@ -1754,8 +1754,24 @@ export type Database = {
       };
       hook_before_user_created: { Args: { event: Json }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      open_interview_topic: {
+        Args: {
+          p_author_display_name: string;
+          p_author_faction_name?: string;
+          p_author_role: string;
+          p_author_user_id: string;
+          p_closes_at: string;
+          p_opened_at: string;
+          p_topic_id: string;
+        };
+        Returns: string;
+      };
       replace_bill_committees: {
         Args: { p_bill_id: string; p_committee_ids: string[] };
+        Returns: undefined;
+      };
+      replace_topic_interview_questions: {
+        Args: { p_config_id: string; p_questions: Json };
         Returns: undefined;
       };
       set_active_council_session: {
