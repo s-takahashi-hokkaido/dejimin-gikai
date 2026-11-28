@@ -5,19 +5,20 @@ import { useId, useTransition } from "react";
 import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import type { InterviewSubjectRef } from "@/features/interview-config/shared/utils/interview-subject-ref";
 import { updateReportVisibilityAction } from "../../server/actions/update-report-visibility";
 
 interface ReportVisibilityToggleProps {
   reportId: string;
   sessionId: string;
-  billId: string;
+  subject: InterviewSubjectRef;
   isPublic: boolean;
 }
 
 export function ReportVisibilityToggle({
   reportId,
   sessionId,
-  billId,
+  subject,
   isPublic,
 }: ReportVisibilityToggleProps) {
   const [isPending, startTransition] = useTransition();
@@ -28,7 +29,7 @@ export function ReportVisibilityToggle({
       const result = await updateReportVisibilityAction({
         reportId,
         isPublic: checked,
-        billId,
+        subject,
         sessionId,
       });
 

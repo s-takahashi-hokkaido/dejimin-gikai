@@ -26,11 +26,12 @@ export default async function ReportsPage({
   const { id } = await params;
   const { page } = await searchParams;
   const currentPage = Math.max(1, Number(page) || 1);
+  const subject = { kind: "bill", id } as const;
 
   const [bill, sessions, totalCount] = await Promise.all([
     getBillById(id),
-    getInterviewSessions(id, currentPage),
-    getInterviewSessionsCount(id),
+    getInterviewSessions(subject, currentPage),
+    getInterviewSessionsCount(subject),
   ]);
 
   if (!bill) {
@@ -57,7 +58,7 @@ export default async function ReportsPage({
       </div>
 
       <SessionList
-        billId={id}
+        subject={subject}
         sessions={sessions}
         totalCount={totalCount}
         currentPage={currentPage}

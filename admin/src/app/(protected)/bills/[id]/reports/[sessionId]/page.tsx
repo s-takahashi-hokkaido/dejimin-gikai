@@ -5,6 +5,7 @@ import { requirePageAccess } from "@/features/auth/server/lib/auth-server";
 import { getBillById } from "@/features/bills-edit/server/loaders/get-bill-by-id";
 import { SessionDetail } from "@/features/interview-reports/server/components/session-detail";
 import { getInterviewSessionDetail } from "@/features/interview-reports/server/loaders/get-interview-session-detail";
+import { canChangeReportVisibility } from "@/features/interview-reports/shared/utils/report-visibility-permission";
 
 interface ReportDetailPageProps {
   params: Promise<{
@@ -52,8 +53,8 @@ export default async function ReportDetailPage({
 
       <SessionDetail
         session={session}
-        billId={id}
-        canChangeVisibility={admin.role === "admin"}
+        subject={{ kind: "bill", id }}
+        canChangeVisibility={canChangeReportVisibility(admin.role)}
       />
     </div>
   );

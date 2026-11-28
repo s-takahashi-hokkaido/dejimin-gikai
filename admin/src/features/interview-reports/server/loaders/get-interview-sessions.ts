@@ -1,19 +1,25 @@
+import type { InterviewSubjectRef } from "@/features/interview-config/shared/utils/interview-subject-ref";
 import type { InterviewSessionWithDetails } from "../../shared/types";
 import { calculatePaginationRange } from "../../shared/utils/pagination-utils";
 import {
   countInterviewSessionsByConfigId,
-  findInterviewConfigIdByBillId,
+  findInterviewConfigIdBySubject,
   findInterviewMessageCounts,
   findInterviewSessionsWithReport,
 } from "../repositories/interview-report-repository";
 
 export const SESSIONS_PER_PAGE = 30;
 
+/**
+ * 対象（議案か議題）の回答（インタビューセッション）を、新しい順に1ページ分読む
+ *
+ * 認可はしない。議題の回答は、呼び出し側（plaza-topics の loader）で読んでよいかを確かめてから呼ぶ。
+ */
 export async function getInterviewSessions(
-  billId: string,
+  subject: InterviewSubjectRef,
   page = 1
 ): Promise<InterviewSessionWithDetails[]> {
-  const config = await findInterviewConfigIdByBillId(billId);
+  const config = await findInterviewConfigIdBySubject(subject);
 
   if (!config) {
     return [];
@@ -73,10 +79,11 @@ export async function getInterviewSessions(
   return sessionsWithDetails;
 }
 
+/** 対象（議案か議題）の回答（インタビューセッション）の件数 */
 export async function getInterviewSessionsCount(
-  billId: string
+  subject: InterviewSubjectRef
 ): Promise<number> {
-  const config = await findInterviewConfigIdByBillId(billId);
+  const config = await findInterviewConfigIdBySubject(subject);
 
   if (!config) {
     return 0;

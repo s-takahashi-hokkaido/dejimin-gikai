@@ -36,6 +36,10 @@ describe("(protected) のページガード", () => {
   });
 
   it.each(pages)("$route は requirePageAccess を呼ぶ", ({ route, source }) => {
-    expect(source).toContain(`requirePageAccess("${route}")`);
+    // ルートが長いと、フォーマッターが引数を次の行に折り返すので、括弧の内側の空白は問わない
+    const escapedRoute = route.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    expect(source).toMatch(
+      new RegExp(`requirePageAccess\\(\\s*"${escapedRoute}"\\s*\\)`)
+    );
   });
 });

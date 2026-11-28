@@ -73,6 +73,34 @@ export function canViewTopic(
   return topic.status !== "draft";
 }
 
+/** 回答の閲覧の判定に使う議題の情報 */
+export type TopicResponsesAccessTarget = TopicAccessTarget & {
+  /** 運営者が取り下げた日時（P11）。取り下げていなければ null */
+  withdrawnAt: string | null;
+};
+
+/**
+ * 議題の回答（会話ログと個別レポートを含む）を読めるか（K1）
+ *
+ * 管理画面にログインできる全ロール（議員・出馬者・運営者）が、ほかの人の議題の回答も、オープン中から読める。
+ * 読めるだけで、ほかの人の議題を操作できるようにはならない（操作の判定は validateTopicAuthor などが別に行う）。
+ *
+ * - 下書きには回答が無いので、自分の下書きでも読めない。ほかの人の下書きは、議題そのものが見えない（canViewTopic）
+ * - 取り下げた議題の回答は、運営者だけが読める（議員・出馬者は、作成者本人も読めない）
+ */
+export function canViewTopicResponses(
+  actor: TopicActor,
+  topic: TopicResponsesAccessTarget
+): boolean {
+  if (!canViewTopic(actor, topic) || topic.status === "draft") {
+    return false;
+  }
+  if (topic.withdrawnAt !== null) {
+    return actor.role === "admin";
+  }
+  return true;
+}
+
 /**
  * 自分の議題を作成者として操作できる人か。できなければ理由を返す
  *

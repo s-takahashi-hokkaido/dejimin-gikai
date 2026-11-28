@@ -19,6 +19,17 @@ export const SUBJECT_LABELS: Record<InterviewSubjectKind, string> = {
   topic: "議題",
 };
 
+/**
+ * 対象を指す interview_configs の列（D2 §4-2）
+ *
+ * repository で `.eq(subjectColumn(ref), ref.id)` と書くために使う。
+ */
+export function subjectColumn(
+  ref: InterviewSubjectRef
+): "bill_id" | "interview_topic_id" {
+  return ref.kind === "bill" ? "bill_id" : "interview_topic_id";
+}
+
 /** API の body から対象の参照を読む。形が違えば null */
 export function parseInterviewSubjectRef(
   value: unknown

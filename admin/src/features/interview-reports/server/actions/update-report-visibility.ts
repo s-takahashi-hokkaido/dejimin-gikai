@@ -3,15 +3,24 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requireAdmin } from "@/features/auth/server/lib/auth-server";
 import {
+  type InterviewSubjectRef,
+  parseInterviewSubjectRef,
+} from "@/features/interview-config/shared/utils/interview-subject-ref";
+import {
   invalidateWebCache,
   WEB_CACHE_TAGS,
 } from "@/lib/utils/cache-invalidation";
+import {
+  responseDetailPath,
+  responseListPath,
+} from "../../shared/utils/response-paths";
 import { updateReportVisibility } from "../repositories/interview-report-repository";
 
 interface UpdateReportVisibilityParams {
   reportId: string;
   isPublic: boolean;
-  billId: string;
+  /** 回答の対象（議案か議題）。再検証するパスを決める */
+  subject: InterviewSubjectRef;
   sessionId: string;
 }
 
@@ -20,12 +29,18 @@ interface UpdateReportVisibilityResult {
   error?: string;
 }
 
+/**
+ * 個別レポートの公開可否（is_public_by_admin）を切り替える
+ *
+ * 運営者だけ（canChangeReportVisibility と同じ判定）。議員・出馬者は、自分の議題の回答でも切り替えられない。
+ */
 export async function updateReportVisibilityAction(
   params: UpdateReportVisibilityParams
 ): Promise<UpdateReportVisibilityResult> {
   await requireAdmin();
 
-  const { reportId, isPublic, billId, sessionId } = params;
+  const { reportId, isPublic, sessionId } = params;
+  const subject = parseInterviewSubjectRef(params.subject);
 
   if (!reportId) {
     return {
@@ -34,16 +49,28 @@ export async function updateReportVisibilityAction(
     };
   }
 
+  if (!subject) {
+    return {
+      success: false,
+      error: "レポートの対象が正しくありません",
+    };
+  }
+
   try {
     await updateReportVisibility(reportId, isPublic);
 
     // Revalidate the detail page and list page
-    revalidatePath(`/bills/${billId}/reports/${sessionId}`);
-    revalidatePath(`/bills/${billId}/reports`);
+    revalidatePath(responseDetailPath(subject, sessionId));
+    revalidatePath(responseListPath(subject));
     revalidateTag("public-interview-reports");
     // admin の revalidateTag は admin 内のキャッシュにしか効かない。
     // web の議案一覧が持つ回答数・公開レポートのキャッシュは HTTP 経由で無効化する。
-    await invalidateWebCache([WEB_CACHE_TAGS.PUBLIC_INTERVIEW_REPORTS]);
+    // 議題の個別レポートを web に出すのは P10。広場の画面は plaza-topics のタグで読む（P3 で決めたこと）
+    await invalidateWebCache(
+      subject.kind === "bill"
+        ? [WEB_CACHE_TAGS.PUBLIC_INTERVIEW_REPORTS]
+        : [WEB_CACHE_TAGS.PUBLIC_INTERVIEW_REPORTS, WEB_CACHE_TAGS.PLAZA_TOPICS]
+    );
 
     return { success: true };
   } catch (error) {

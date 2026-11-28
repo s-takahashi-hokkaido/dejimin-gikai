@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { InterviewSubjectRef } from "@/features/interview-config/shared/utils/interview-subject-ref";
 import { ReportVisibilityToggle } from "../../client/components/report-visibility-toggle";
 import { formatRoleLabel } from "../../shared/constants";
 import type { InterviewSessionDetail } from "../../shared/types";
@@ -18,14 +19,15 @@ import { StanceBadge } from "./stance-badge";
 
 interface SessionDetailProps {
   session: InterviewSessionDetail;
-  billId: string;
+  /** 回答の対象（議案か議題）。公開可否を変えたあとに再検証するパスを決める */
+  subject: InterviewSubjectRef;
   /** レポートの公開可否を切り替えられるか（運営者のみ） */
   canChangeVisibility: boolean;
 }
 
 export function SessionDetail({
   session,
-  billId,
+  subject,
   canChangeVisibility,
 }: SessionDetailProps) {
   const status = getSessionStatus(session);
@@ -90,7 +92,7 @@ export function SessionDetail({
             <ReportVisibilityToggle
               reportId={report.id}
               sessionId={session.id}
-              billId={billId}
+              subject={subject}
               isPublic={report.is_public_by_admin ?? false}
             />
           )}
