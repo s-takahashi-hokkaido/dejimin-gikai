@@ -1,8 +1,9 @@
 import "server-only";
-import { ArrowLeft, MessagesSquare, Pencil } from "lucide-react";
+import { ArrowLeft, MessageCircle, MessagesSquare, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { responseListPath } from "@/features/interview-reports/shared/utils/response-paths";
 import { formatJstDateTime } from "@/lib/utils/format-jst-date-time";
 import { CloseTopicButton } from "../../client/components/close-topic-button";
 import { DeleteTopicButton } from "../../client/components/delete-topic-button";
@@ -30,6 +31,7 @@ import {
 import { loadViewableTopic } from "../loaders/load-plaza-topics";
 import { loadTopicInterviewConfigSummary } from "../loaders/load-topic-interview-config-summary";
 import { loadHasOpenTopic } from "../loaders/load-topic-open-context";
+import { loadTopicResponsesCount } from "../loaders/load-topic-responses";
 
 /** 議題の詳細。見てはいけない議題（ほかの人の下書き）は、無い議題と同じく 404 にする */
 export async function TopicDetailPage({
@@ -44,7 +46,10 @@ export async function TopicDetailPage({
     notFound();
   }
 
-  const interviewConfig = await loadTopicInterviewConfigSummary(topic.id);
+  const [interviewConfig, responsesCount] = await Promise.all([
+    loadTopicInterviewConfigSummary(topic.id),
+    loadTopicResponsesCount(actor, topic),
+  ]);
   const responseState = {
     hasResponses: interviewConfig?.hasResponses ?? false,
   };
@@ -156,6 +161,10 @@ export async function TopicDetailPage({
         )}
       </section>
 
+      {responsesCount !== null && (
+        <TopicResponsesSection topicId={topic.id} count={responsesCount} />
+      )}
+
       <section
         aria-label="本文"
         className="rounded-lg border bg-white p-4 sm:p-6"
@@ -167,6 +176,39 @@ export async function TopicDetailPage({
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * 回答の閲覧への導線（K1）
+ *
+ * 回答を読める人（下書き・取り下げた議題を除き、全ロール）に出す。読めるかどうかは回答の画面の loader でも確かめる。
+ */
+function TopicResponsesSection({
+  topicId,
+  count,
+}: {
+  topicId: string;
+  count: number;
+}) {
+  return (
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
+      <div className="min-w-0">
+        <h2 className="font-semibold text-gray-900">回答</h2>
+        <p className="mt-1 text-sm text-gray-600">
+          {count > 0
+            ? `${count} 件のインタビューがあります（途中のものを含む）。`
+            : "まだ回答はありません。"}
+          回答は議員・出馬者・運営者の全員が読めます（来訪者には公開されません）。
+        </p>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <Link href={responseListPath({ kind: "topic", id: topicId })}>
+          <MessageCircle className="h-4 w-4" />
+          回答を見る
+        </Link>
+      </Button>
+    </section>
   );
 }
 

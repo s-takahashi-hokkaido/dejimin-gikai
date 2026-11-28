@@ -1,21 +1,52 @@
 import "server-only";
 
 import { createAdminClient } from "@dejimin-gikai/supabase";
+import {
+  type InterviewSubjectRef,
+  subjectColumn,
+} from "@/features/interview-config/shared/utils/interview-subject-ref";
 
-export async function findInterviewConfigIdByBillId(
-  billId: string
+/**
+ * 対象（議案か議題）のインタビュー設定の ID を引く。1つに決まらなければ null
+ *
+ * 議題の設定は議題ごとに1つ（D2 §3-2）。議題の設定の `status` は使わないので見ない。
+ * 議案は従来どおり `bill_id` だけで引く（議案の回答の閲覧の振る舞いを変えない）。
+ */
+export async function findInterviewConfigIdBySubject(
+  subject: InterviewSubjectRef
 ): Promise<{ id: string } | null> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("interview_configs")
     .select("id")
-    .eq("bill_id", billId)
+    .eq(subjectColumn(subject), subject.id)
     .single();
 
   if (error) {
     if (error.code === "PGRST116") {
       return null;
     }
+    throw new Error(`Failed to fetch interview config: ${error.message}`);
+  }
+
+  return data;
+}
+
+/** インタビュー設定が指す対象（議案か議題）の列を読む。無ければ null */
+export async function findInterviewConfigSubjectById(
+  configId: string
+): Promise<{
+  bill_id: string | null;
+  interview_topic_id: string | null;
+} | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_configs")
+    .select("bill_id, interview_topic_id")
+    .eq("id", configId)
+    .maybeSingle();
+
+  if (error) {
     throw new Error(`Failed to fetch interview config: ${error.message}`);
   }
 

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { TopicStatus } from "../types/plaza-topic";
+import { validateTopicInterviewConfigEdit } from "./topic-interview-config";
+import { validateTopicClose, validateTopicOpen } from "./topic-lifecycle";
 import {
   canCreateTopic,
   canDeleteTopic,
   canEditTopic,
   canViewTopic,
+  canViewTopicResponses,
   isOwnTopic,
   type TopicActor,
   validateTopicAuthor,
@@ -192,5 +195,110 @@ describe("validateTopicAuthor", () => {
     expect(
       validateTopicAuthor(LEGISLATOR_B, topicOf(LEGISLATOR_A, "open"), "操作")
     ).toBe("自分の議題だけ操作できます");
+  });
+});
+
+const WITHDRAWN_AT = "2026-11-20T00:00:00Z";
+
+function responsesTopicOf(
+  author: TopicActor | null,
+  status: TopicStatus,
+  withdrawnAt: string | null = null
+) {
+  return { ...topicOf(author, status), withdrawnAt };
+}
+
+describe("canViewTopicResponses", () => {
+  it.each([
+    "open",
+    "closed",
+  ] as const)("作成者は、自分の議題の回答を読める: %s", (status) => {
+    for (const author of [LEGISLATOR_A, CANDIDATE_C]) {
+      expect(
+        canViewTopicResponses(author, responsesTopicOf(author, status))
+      ).toBe(true);
+    }
+  });
+
+  it.each([
+    "open",
+    "closed",
+  ] as const)("ほかの議員・出馬者・運営者も、オープン中から回答を読める（K1）: %s", (status) => {
+    const topic = responsesTopicOf(LEGISLATOR_A, status);
+    for (const reader of [LEGISLATOR_B, CANDIDATE_C, OPERATOR]) {
+      expect(canViewTopicResponses(reader, topic)).toBe(true);
+    }
+  });
+
+  it("作成者のアカウントが削除された議題の回答も読める", () => {
+    expect(
+      canViewTopicResponses(LEGISLATOR_B, responsesTopicOf(null, "closed"))
+    ).toBe(true);
+  });
+
+  it("ほかの人の下書きは、回答の画面からも見えない", () => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "draft");
+    expect(canViewTopicResponses(LEGISLATOR_B, topic)).toBe(false);
+    expect(canViewTopicResponses(CANDIDATE_C, topic)).toBe(false);
+  });
+
+  it("下書きには回答が無いので、作成者・運営者も回答の画面を開けない", () => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "draft");
+    expect(canViewTopicResponses(LEGISLATOR_A, topic)).toBe(false);
+    expect(canViewTopicResponses(OPERATOR, topic)).toBe(false);
+  });
+
+  it.each([
+    "open",
+    "closed",
+  ] as const)("取り下げた議題の回答は、運営者だけが読める: %s", (status) => {
+    const topic = responsesTopicOf(LEGISLATOR_A, status, WITHDRAWN_AT);
+    expect(canViewTopicResponses(OPERATOR, topic)).toBe(true);
+    expect(canViewTopicResponses(LEGISLATOR_A, topic)).toBe(false);
+    expect(canViewTopicResponses(LEGISLATOR_B, topic)).toBe(false);
+    expect(canViewTopicResponses(CANDIDATE_C, topic)).toBe(false);
+  });
+});
+
+describe("回答を読めても、ほかの人の議題は操作できない（K1）", () => {
+  const READY = {
+    hasOpenTopic: false,
+    interviewConfig: { themesCount: 1, questionsCount: 1 },
+  };
+
+  it.each([
+    LEGISLATOR_B,
+    CANDIDATE_C,
+  ])("$role は、議員A のオープン中の議題の回答を読めるが、編集・削除・設定・クローズはできない", (reader) => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "open");
+    expect(canViewTopicResponses(reader, topic)).toBe(true);
+
+    expect(validateTopicEdit(reader, topic, NO_RESPONSES)).toBe(
+      "自分の議題だけ編集できます"
+    );
+    expect(validateTopicDeletion(reader, topic, NO_RESPONSES)).toBe(
+      "自分の議題だけ削除できます"
+    );
+    expect(validateTopicInterviewConfigEdit(reader, topic, NO_RESPONSES)).toBe(
+      "自分の議題のインタビュー設定だけ変更できます"
+    );
+    expect(validateTopicClose(reader, topic)).toBe(
+      "自分の議題だけクローズできます"
+    );
+  });
+
+  it("運営者も、回答を読めるが操作はできない（K3）", () => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "open");
+    expect(canViewTopicResponses(OPERATOR, topic)).toBe(true);
+    expect(validateTopicEdit(OPERATOR, topic, NO_RESPONSES)).not.toBeNull();
+    expect(validateTopicClose(OPERATOR, topic)).not.toBeNull();
+  });
+
+  it("ほかの人の議題をオープンすることもできない", () => {
+    // 回答の画面は下書きでは開けないが、オープンの判定も作成者本人に限られている
+    const draft = { ...topicOf(LEGISLATOR_A, "draft"), bodyMd: "本文" };
+    expect(validateTopicOpen(LEGISLATOR_B, draft, READY)).toBe(
+      "自分の議題だけオープンできます"
+    );
   });
 });

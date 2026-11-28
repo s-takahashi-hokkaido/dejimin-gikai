@@ -115,6 +115,10 @@ function getPlazaTopicsAllowedRoles(
     // /plaza-topics/[id]/interview（インタビュー設定。作成者本人かは画面と Server Action で確かめる）
     case "interview":
       return PLAZA_AUTHOR_ROLES;
+    // /plaza-topics/[id]/responses と /plaza-topics/[id]/responses/[sessionId]（回答の閲覧）。
+    // ほかの人の議題の回答も全ロールが読める（K1）。下書き・取り下げた議題を除くのは画面の loader で行う
+    case "responses":
+      return ALL_ROLES;
     // 未定義は運営者のみ（deny by default）。画面を足すタスクでここに足す
     default:
       return ADMIN_ONLY;

@@ -21,16 +21,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import type { InterviewSubjectRef } from "@/features/interview-config/shared/utils/interview-subject-ref";
 import type { InterviewSessionWithDetails } from "../../shared/types";
 import { formatDuration, getSessionStatus } from "../../shared/types";
 import { generatePageNumbers } from "../../shared/utils/pagination-utils";
+import {
+  responseDetailPath,
+  responseListPagePath,
+} from "../../shared/utils/response-paths";
 import { SESSIONS_PER_PAGE } from "../loaders/get-interview-sessions";
 import { SessionStatusBadge } from "./session-status-badge";
 import { StanceBadge } from "./stance-badge";
 import { VisibilityBadge } from "./visibility-badge";
 
 interface SessionListProps {
-  billId: string;
+  /** 回答の対象（議案か議題）。リンク先のパスを決める */
+  subject: InterviewSubjectRef;
   sessions: InterviewSessionWithDetails[];
   totalCount: number;
   currentPage: number;
@@ -44,7 +50,7 @@ function BooleanIcon({ value }: { value: boolean }) {
 }
 
 export function SessionList({
-  billId,
+  subject,
   sessions,
   totalCount,
   currentPage,
@@ -154,7 +160,7 @@ export function SessionList({
                       size="sm"
                       className="text-blue-600 visited:text-purple-600"
                     >
-                      <Link href={`/bills/${billId}/reports/${session.id}`}>
+                      <Link href={responseDetailPath(subject, session.id)}>
                         詳細を見る
                         <ExternalLink className="h-3 w-3 ml-1" />
                       </Link>
@@ -173,7 +179,7 @@ export function SessionList({
           <PaginationContent>
             <PaginationItem>
               <PaginationFirst
-                href={`/bills/${billId}/reports?page=1`}
+                href={responseListPagePath(subject, 1)}
                 aria-disabled={currentPage <= 1}
                 className={
                   currentPage <= 1 ? "pointer-events-none opacity-50" : ""
@@ -183,11 +189,10 @@ export function SessionList({
 
             <PaginationItem>
               <PaginationPrevious
-                href={
-                  currentPage > 1
-                    ? `/bills/${billId}/reports?page=${currentPage - 1}`
-                    : `/bills/${billId}/reports?page=1`
-                }
+                href={responseListPagePath(
+                  subject,
+                  Math.max(1, currentPage - 1)
+                )}
                 aria-disabled={currentPage <= 1}
                 className={
                   currentPage <= 1 ? "pointer-events-none opacity-50" : ""
@@ -204,7 +209,7 @@ export function SessionList({
               ) : (
                 <PaginationItem key={page}>
                   <PaginationLink
-                    href={`/bills/${billId}/reports?page=${page}`}
+                    href={responseListPagePath(subject, page)}
                     isActive={page === currentPage}
                   >
                     {page}
@@ -215,11 +220,10 @@ export function SessionList({
 
             <PaginationItem>
               <PaginationNext
-                href={
-                  currentPage < totalPages
-                    ? `/bills/${billId}/reports?page=${currentPage + 1}`
-                    : `/bills/${billId}/reports?page=${totalPages}`
-                }
+                href={responseListPagePath(
+                  subject,
+                  Math.min(totalPages, currentPage + 1)
+                )}
                 aria-disabled={currentPage >= totalPages}
                 className={
                   currentPage >= totalPages
@@ -231,7 +235,7 @@ export function SessionList({
 
             <PaginationItem>
               <PaginationLast
-                href={`/bills/${billId}/reports?page=${totalPages}`}
+                href={responseListPagePath(subject, totalPages)}
                 aria-disabled={currentPage >= totalPages}
                 className={
                   currentPage >= totalPages

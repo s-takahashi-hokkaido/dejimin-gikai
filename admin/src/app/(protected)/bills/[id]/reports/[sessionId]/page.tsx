@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { requirePageAccess } from "@/features/auth/server/lib/auth-server";
 import { getBillById } from "@/features/bills-edit/server/loaders/get-bill-by-id";
 import { SessionDetail } from "@/features/interview-reports/server/components/session-detail";
-import { getInterviewSessionDetail } from "@/features/interview-reports/server/loaders/get-interview-session-detail";
+import { getInterviewSessionDetailOfSubject } from "@/features/interview-reports/server/loaders/get-interview-session-detail";
+import { canChangeReportVisibility } from "@/features/interview-reports/shared/utils/report-visibility-permission";
 
 interface ReportDetailPageProps {
   params: Promise<{
@@ -20,7 +21,8 @@ export default async function ReportDetailPage({
   const { id, sessionId } = await params;
   const [bill, session] = await Promise.all([
     getBillById(id),
-    getInterviewSessionDetail(sessionId),
+    // 議案の URL から、ほかの議案や議題（取り下げた議題など）の回答を開けないよう、議案の設定のセッションに限る
+    getInterviewSessionDetailOfSubject({ kind: "bill", id }, sessionId),
   ]);
 
   if (!bill) {
@@ -52,8 +54,8 @@ export default async function ReportDetailPage({
 
       <SessionDetail
         session={session}
-        billId={id}
-        canChangeVisibility={admin.role === "admin"}
+        subject={{ kind: "bill", id }}
+        canChangeVisibility={canChangeReportVisibility(admin.role)}
       />
     </div>
   );

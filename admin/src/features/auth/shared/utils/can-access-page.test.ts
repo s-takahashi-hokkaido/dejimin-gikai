@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { canAccessPage, getVisibleNavItems } from "./can-access-page";
+import { ADMIN_ROLES } from "./role";
 
 const BILL_ID = "11111111-1111-1111-1111-111111111111";
 const TOPIC_ID = "22222222-2222-2222-2222-222222222222";
+const SESSION_ID = "33333333-3333-3333-3333-333333333333";
 
 describe("canAccessPage", () => {
   describe("運営者", () => {
@@ -106,6 +108,17 @@ describe("canAccessPage", () => {
       expect(
         canAccessPage("admin", `/plaza-topics/${TOPIC_ID}/interview`)
       ).toBe(false);
+    });
+
+    it.each(
+      ADMIN_ROLES
+    )("%s は回答の一覧と詳細を開ける（ほかの人の議題も。K1）", (role) => {
+      expect(canAccessPage(role, `/plaza-topics/${TOPIC_ID}/responses`)).toBe(
+        true
+      );
+      expect(
+        canAccessPage(role, `/plaza-topics/${TOPIC_ID}/responses/${SESSION_ID}`)
+      ).toBe(true);
     });
 
     it("未定義の配下のパスは運営者のみ（deny by default）", () => {
