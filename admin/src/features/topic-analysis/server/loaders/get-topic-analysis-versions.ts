@@ -1,7 +1,8 @@
 import "server-only";
 
-import { findVersionsByBillId } from "../repositories/topic-analysis-repository";
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
+import { findVersionsBySubject } from "../repositories/topic-analysis-repository";
 
-export async function getTopicAnalysisVersions(billId: string) {
-  return findVersionsByBillId(billId);
+export async function getTopicAnalysisVersions(subject: InterviewSubjectRef) {
+  return findVersionsBySubject(subject);
 }

@@ -4,6 +4,10 @@ import {
   triggerNextPhase,
   verifyInternalAuth,
 } from "@/features/topic-analysis/server/utils/trigger-next-phase";
+import {
+  parseAnalysisPhaseRequest,
+  readVersionId,
+} from "@/features/topic-analysis/shared/utils/parse-analysis-request";
 
 export const maxDuration = 300;
 
@@ -17,12 +21,9 @@ export async function POST(request: Request) {
     });
   }
 
-  let versionId: string;
-  let billId: string;
+  let body: unknown;
   try {
-    const body = await request.json();
-    versionId = body.versionId;
-    billId = body.billId;
+    body = await request.json();
   } catch {
     return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
       status: 400,
@@ -30,9 +31,29 @@ export async function POST(request: Request) {
     });
   }
 
+  // body は { versionId, subject }。デプロイ途中の旧形式 { versionId, billId } も読む
+  const parsed = parseAnalysisPhaseRequest(body);
+  if (!parsed) {
+    const versionId = readVersionId(body);
+    if (versionId) {
+      await updateVersionStatus(
+        versionId,
+        "failed",
+        "フェーズの呼び出しに対象がありません"
+      ).catch((e) =>
+        console.error("[TopicAnalysis] Failed to update status:", e)
+      );
+    }
+    return new Response(
+      JSON.stringify({ error: "versionId and subject are required" }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
+  }
+  const { versionId, subject } = parsed;
+
   try {
-    await executePhase2(versionId);
-    await triggerNextPhase(3, versionId, billId);
+    await executePhase2(versionId, subject);
+    await triggerNextPhase(3, versionId, subject);
     return new Response(JSON.stringify({ success: true }), {
       headers: { "Content-Type": "application/json" },
     });

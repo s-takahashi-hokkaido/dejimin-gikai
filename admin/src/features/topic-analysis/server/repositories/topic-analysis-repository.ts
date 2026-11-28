@@ -1,19 +1,40 @@
 import "server-only";
 
+import {
+  type InterviewSubject,
+  type InterviewSubjectRef,
+  subjectColumn,
+  subjectFromTopic,
+} from "@dejimin-gikai/shared/interview-subject";
 import { createAdminClient } from "@dejimin-gikai/supabase";
-import type { IntermediateResults, PhaseData } from "../../shared/types";
+import type {
+  InterviewReportRoleValue,
+  IntermediateResults,
+  PhaseData,
+} from "../../shared/types";
+import { subjectFromBill } from "../../shared/utils/subject-from-bill";
+
+/** バージョンの行で、対象を指す列（どちらか一方だけを持つ。DB の CHECK 制約） */
+function subjectColumns(subject: InterviewSubjectRef): {
+  bill_id: string | null;
+  interview_topic_id: string | null;
+} {
+  return subject.kind === "bill"
+    ? { bill_id: subject.id, interview_topic_id: null }
+    : { bill_id: null, interview_topic_id: subject.id };
+}
 
 /**
- * 新しいバージョンを作成する（version番号は自動インクリメント）
+ * 新しいバージョンを作成する（version番号は対象ごとに自動インクリメント）
  */
-export async function createVersion(billId: string) {
+export async function createVersion(subject: InterviewSubjectRef) {
   const supabase = createAdminClient();
 
-  // 現在の最大バージョン番号を取得
+  // 現在の最大バージョン番号を取得（議案・議題それぞれで採番する。ユニーク制約も対象ごと）
   const { data: existing } = await supabase
     .from("topic_analysis_versions")
     .select("version")
-    .eq("bill_id", billId)
+    .eq(subjectColumn(subject), subject.id)
     .order("version", { ascending: false })
     .limit(1);
 
@@ -23,7 +44,7 @@ export async function createVersion(billId: string) {
   const { data, error } = await supabase
     .from("topic_analysis_versions")
     .insert({
-      bill_id: billId,
+      ...subjectColumns(subject),
       version: nextVersion,
       status: "pending",
     })
@@ -157,15 +178,15 @@ export async function loadPhaseData(versionId: string): Promise<PhaseData> {
 }
 
 /**
- * 議案のバージョン一覧を取得する
+ * 対象（議案・議題）のバージョン一覧を取得する
  */
-export async function findVersionsByBillId(billId: string) {
+export async function findVersionsBySubject(subject: InterviewSubjectRef) {
   const supabase = createAdminClient();
 
   const { data, error } = await supabase
     .from("topic_analysis_versions")
     .select("*")
-    .eq("bill_id", billId)
+    .eq(subjectColumn(subject), subject.id)
     .order("version", { ascending: false });
 
   if (error) {
@@ -305,15 +326,27 @@ export async function findClassificationsByVersionId(versionId: string) {
 }
 
 /**
- * 議案とコンテンツを取得する
+ * 分析の対象の中身を取得する（D2 §4-3）
+ *
+ * 議案はふつう（normal）のコンテンツのタイトル・要約・本文を、議題は問いと本文を返す。
  */
-export async function fetchBillWithContents(billId: string) {
+export async function fetchInterviewSubject(
+  subject: InterviewSubjectRef
+): Promise<InterviewSubject> {
+  if (subject.kind === "topic") {
+    const topic = await findInterviewTopicForAnalysis(subject.id);
+    if (!topic) {
+      throw new Error(`Interview topic not found: ${subject.id}`);
+    }
+    return subjectFromTopic(topic);
+  }
+
   const supabase = createAdminClient();
 
   const { data: bill, error: billError } = await supabase
     .from("bills")
     .select("*")
-    .eq("id", billId)
+    .eq("id", subject.id)
     .single();
 
   if (billError) {
@@ -323,33 +356,52 @@ export async function fetchBillWithContents(billId: string) {
   const { data: contents, error: contentsError } = await supabase
     .from("bill_contents")
     .select("*")
-    .eq("bill_id", billId);
+    .eq("bill_id", subject.id);
 
   if (contentsError) {
     throw new Error(`Failed to fetch bill contents: ${contentsError.message}`);
   }
 
-  const normalContent = contents.find((c) => c.difficulty_level === "normal");
-
-  return {
-    bill,
-    billTitle: normalContent?.title ?? bill.name,
-    billContent: normalContent?.content ?? "",
-    billSummary: normalContent?.summary ?? "",
-  };
+  return subjectFromBill(bill, contents);
 }
 
 /**
- * 完了済みインタビューセッションのレポート一覧を取得する
+ * 論点分析に使う議題の列を取得する。無ければ null
+ *
+ * 作成者（写しを含む）は読まない。プロンプトに作成者を渡さないため（D3 §2-2）
  */
-export async function fetchCompletedInterviewReports(billId: string) {
+export async function findInterviewTopicForAnalysis(topicId: string) {
   const supabase = createAdminClient();
 
-  // まず interview_configs から config_id を取得
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .select("id, title, body_md, status, closed_at")
+    .eq("id", topicId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch interview topic: ${error.message}`);
+  }
+
+  return data;
+}
+
+/** 完了したインタビューを絞る条件 */
+type CompletedSessionsFilter = {
+  /** この日時までに完了したものだけ（議題: クローズ日時。機能設計 §6-1） */
+  completedBefore?: string;
+};
+
+/** 対象のインタビュー設定の ID 一覧 */
+async function findConfigIdsBySubject(
+  subject: InterviewSubjectRef
+): Promise<string[]> {
+  const supabase = createAdminClient();
+
   const { data: configs, error: configError } = await supabase
     .from("interview_configs")
     .select("id")
-    .eq("bill_id", billId);
+    .eq(subjectColumn(subject), subject.id);
 
   if (configError) {
     throw new Error(
@@ -357,14 +409,78 @@ export async function fetchCompletedInterviewReports(billId: string) {
     );
   }
 
-  if (!configs || configs.length === 0) {
-    return [];
+  return (configs ?? []).map((c) => c.id);
+}
+
+/**
+ * 完了したインタビューの数を数える（議題: 0件なら分析を始めない。機能設計 §6-1）
+ */
+export async function countCompletedInterviewSessions(
+  subject: InterviewSubjectRef,
+  { completedBefore }: CompletedSessionsFilter = {}
+): Promise<number> {
+  const configIds = await findConfigIdsBySubject(subject);
+  if (configIds.length === 0) {
+    return 0;
   }
 
-  const configIds = configs.map((c) => c.id);
+  const supabase = createAdminClient();
+
+  let query = supabase
+    .from("interview_sessions")
+    .select("id", { count: "exact", head: true })
+    .in("interview_config_id", configIds)
+    .not("completed_at", "is", null);
+  if (completedBefore) {
+    query = query.lte("completed_at", completedBefore);
+  }
+
+  const { count, error } = await query;
+
+  if (error) {
+    throw new Error(`Failed to count interview sessions: ${error.message}`);
+  }
+
+  return count ?? 0;
+}
+
+/** 論点分析の材料にする、完了したインタビューのレポート */
+export type CompletedInterviewReport = {
+  session_id: string;
+  report_id: string;
+  role: InterviewReportRoleValue | null;
+  role_title: string | null;
+  opinions: Array<{
+    title: string;
+    content: string;
+    source_message_id?: string | null;
+    source_message_content?: string | null;
+  }>;
+};
+
+/**
+ * 完了済みインタビューセッションのレポート一覧を取得する
+ *
+ * - reports: 意見が1件以上あるレポートだけ（従来どおり）
+ * - completedSessionsCount: 完了したインタビューの数（レポートや意見が無いものも数える）
+ */
+export async function fetchCompletedInterviewReports(
+  subject: InterviewSubjectRef,
+  { completedBefore }: CompletedSessionsFilter = {}
+): Promise<{
+  completedSessionsCount: number;
+  reports: CompletedInterviewReport[];
+}> {
+  const configIds = await findConfigIdsBySubject(subject);
+
+  if (configIds.length === 0) {
+    return { completedSessionsCount: 0, reports: [] };
+  }
+
+  const supabase = createAdminClient();
 
   // 完了済みセッションとレポートを取得
-  const { data: sessions, error: sessionsError } = await supabase
+  let query = supabase
     .from("interview_sessions")
     .select(
       `
@@ -374,6 +490,11 @@ export async function fetchCompletedInterviewReports(billId: string) {
     )
     .in("interview_config_id", configIds)
     .not("completed_at", "is", null);
+  if (completedBefore) {
+    query = query.lte("completed_at", completedBefore);
+  }
+
+  const { data: sessions, error: sessionsError } = await query;
 
   if (sessionsError) {
     throw new Error(
@@ -382,16 +503,7 @@ export async function fetchCompletedInterviewReports(billId: string) {
   }
 
   // レポートが存在し、opinions が null でないものだけを返す
-  const reports: Array<{
-    session_id: string;
-    report_id: string;
-    opinions: Array<{
-      title: string;
-      content: string;
-      source_message_id?: string | null;
-      source_message_content?: string | null;
-    }>;
-  }> = [];
+  const reports: CompletedInterviewReport[] = [];
 
   for (const session of sessions) {
     const report = Array.isArray(session.interview_report)
@@ -400,23 +512,20 @@ export async function fetchCompletedInterviewReports(billId: string) {
 
     if (report?.opinions) {
       const opinions = Array.isArray(report.opinions)
-        ? (report.opinions as Array<{
-            title: string;
-            content: string;
-            source_message_id?: string | null;
-            source_message_content?: string | null;
-          }>)
+        ? (report.opinions as CompletedInterviewReport["opinions"])
         : [];
 
       if (opinions.length > 0) {
         reports.push({
           session_id: session.id,
           report_id: report.id,
+          role: report.role,
+          role_title: report.role_title,
           opinions,
         });
       }
     }
   }
 
-  return reports;
+  return { completedSessionsCount: sessions.length, reports };
 }

@@ -65,3 +65,33 @@ export const overallSummarySchema = z.object({
   summary: z.string().describe("レポート全体のサマリ文章（markdown形式）"),
 });
 export type OverallSummaryResult = z.infer<typeof overallSummarySchema>;
+
+// Step 5: 全体サマリ（AIインタビュー広場の議題。D3 §6-3）
+// 3つの欄はどれも空を許さない。空・欠けた出力はスキーマの検証で失敗し、その分析は失敗になる
+
+/** 欄の中身。空白だけの文字列も空として扱う */
+const requiredMarkdown = (description: string) =>
+  z.string().trim().min(1).describe(description);
+
+const topicOverviewField = requiredMarkdown(
+  "回答の全体像（markdown。見出しは使わない）"
+);
+
+export const topicOverallSummarySchema = z.object({
+  overview: topicOverviewField,
+  agreements: requiredMarkdown(
+    "立場を越えて一致している点（markdown の箇条書き。見出しは使わない）"
+  ),
+  disagreements: requiredMarkdown(
+    "割れている点と、その理由（markdown の箇条書き。見出しは使わない）"
+  ),
+});
+export type TopicOverallSummaryResult = z.infer<
+  typeof topicOverallSummarySchema
+>;
+
+/** 回答が1件のときに使う（一致・相違は LLM に書かせず、定型の文にする。D3 §7） */
+export const topicOverviewOnlySchema = z.object({
+  overview: topicOverviewField,
+});
+export type TopicOverviewOnlyResult = z.infer<typeof topicOverviewOnlySchema>;

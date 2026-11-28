@@ -4,6 +4,7 @@ import { validateAndReplaceReferences } from "./validate-references";
 describe("validateAndReplaceReferences", () => {
   const validSessionIds = new Set(["session-1", "session-2", "session-3"]);
   const billId = "bill-abc";
+  const subject = { kind: "bill" as const, id: billId };
 
   it("replaces valid [ref:N] markers with parenthesized links", () => {
     const md = "This is mentioned in [ref:1] and [ref:2].";
@@ -16,7 +17,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -36,7 +37,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -54,7 +55,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -70,7 +71,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("No references here.");
@@ -85,7 +86,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("");
@@ -100,7 +101,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("This text has no reference markers at all.");
@@ -115,7 +116,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -134,7 +135,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("See  and .");
@@ -150,7 +151,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       emptySet,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("See .");
@@ -170,7 +171,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -189,7 +190,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -205,7 +206,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe("参照 。");
@@ -224,7 +225,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -244,7 +245,7 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       sessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
@@ -263,11 +264,25 @@ describe("validateAndReplaceReferences", () => {
       md,
       references,
       validSessionIds,
-      billId
+      subject
     );
 
     expect(result.cleanedMd).toBe(
       "参照([インタビュー#1](/bills/bill-abc/reports/session-1), [インタビュー#2](/bills/bill-abc/reports/session-2))。"
+    );
+  });
+
+  it("議題では、admin の議題の回答の詳細へリンクする", () => {
+    const md = "朝の除雪が遅いという声[ref:1]。";
+    const result = validateAndReplaceReferences(
+      md,
+      [{ ref_id: 1, session_id: "session-1" }],
+      validSessionIds,
+      { kind: "topic", id: "topic-xyz" }
+    );
+
+    expect(result.cleanedMd).toBe(
+      "朝の除雪が遅いという声([インタビュー#1](/plaza-topics/topic-xyz/responses/session-1))。"
     );
   });
 });
