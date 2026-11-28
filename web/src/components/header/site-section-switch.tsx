@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { siteConfig } from "@/config/site.config";
-import { currentSiteSection, siteSectionLinks } from "@/lib/site-sections";
+import {
+  currentSiteSection,
+  showsSiteSectionSwitch,
+  siteSectionLinks,
+} from "@/lib/site-sections";
 import { cn } from "@/lib/utils";
 
 /**
  * 「議会」と「AIインタビュー広場」の切り替え（AIインタビュー広場 機能設計 §4-1）
  *
  * 表示中の区分を強調する。広場が無効な間は何も出さない（入口を出さない）。
+ * インタビューのチャットの画面でも出さない（showsSiteSectionSwitch）。
  */
 export function SiteSectionSwitch({
   pathname,
@@ -16,7 +21,7 @@ export function SiteSectionSwitch({
   className?: string;
 }) {
   const links = siteSectionLinks(siteConfig.features.plaza);
-  if (links.length === 0) return null;
+  if (links.length === 0 || !showsSiteSectionSwitch(pathname)) return null;
 
   const current = currentSiteSection(pathname);
 

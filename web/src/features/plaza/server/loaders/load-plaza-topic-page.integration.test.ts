@@ -5,6 +5,10 @@ import {
   openTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  PLAZA_MAX_PAGE,
+  parsePlazaPage,
+} from "../../shared/utils/plaza-list-params";
 import { createPlazaSeed } from "../../shared/utils/plaza-seed";
 import { loadPlazaTopicPage } from "./load-plaza-topic-page";
 
@@ -93,6 +97,16 @@ describe("loadPlazaTopicPage", () => {
       to: 7,
     });
     expect(page.items).toHaveLength(1);
+  });
+
+  it("SQL の integer を超えるほど大きな番号でも、エラーにせず最後のページに丸める", async () => {
+    const page = parsePlazaPage("200000000");
+    expect(page).toBe(PLAZA_MAX_PAGE);
+
+    const result = await loadPlazaTopicPage({ seed, query: suffix, page });
+
+    expect(result).toMatchObject({ total: 7, page: 1, totalPages: 1 });
+    expect(result.items).toHaveLength(7);
   });
 
   it("一致する議題が無ければ、空の1ページ目にする", async () => {

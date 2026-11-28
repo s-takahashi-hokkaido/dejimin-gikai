@@ -1,3 +1,5 @@
+import { PLAZA_PATH } from "@/features/plaza/shared/utils/plaza-list-params";
+
 /**
  * 来訪者画面の「議会」と「AIインタビュー広場」の切り替え（AIインタビュー広場 機能設計 §4-1）
  *
@@ -13,12 +15,9 @@ export type SiteSectionLink = {
   href: string;
 };
 
-/** 広場のパス。広場の画面はすべてこの下に置く */
-const PLAZA_ROOT = "/plaza";
-
 const SITE_SECTION_LINKS: readonly SiteSectionLink[] = [
   { section: "council", label: "議会", href: "/" },
-  { section: "plaza", label: "AIインタビュー広場", href: PLAZA_ROOT },
+  { section: "plaza", label: "AIインタビュー広場", href: PLAZA_PATH },
 ];
 
 /**
@@ -32,7 +31,19 @@ export function siteSectionLinks(
 
 /** 表示中のページがどちらの区分か */
 export function currentSiteSection(pathname: string): SiteSection {
-  return pathname === PLAZA_ROOT || pathname.startsWith(`${PLAZA_ROOT}/`)
+  return pathname === PLAZA_PATH || pathname.startsWith(`${PLAZA_PATH}/`)
     ? "plaza"
     : "council";
+}
+
+/** インタビューのチャットの画面（議案・議題。議案のプレビューを含む） */
+const INTERVIEW_CHAT_PATTERN = /\/(bills|plaza)\/[^/]+\/interview\/chat$/;
+
+/**
+ * 切り替えを出してよいページか
+ *
+ * インタビューのチャットの画面では、ヘッダーにもメニューにも出さない。回答から離れる導線を増やさないため。
+ */
+export function showsSiteSectionSwitch(pathname: string): boolean {
+  return !INTERVIEW_CHAT_PATTERN.test(pathname);
 }

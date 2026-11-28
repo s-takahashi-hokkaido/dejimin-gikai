@@ -35,7 +35,7 @@ export function HamburgerMenu() {
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-60" align="end">
-        {/* 広場が無効な間は何も出さない */}
+        {/* 広場が無効な間と、インタビューのチャットの画面では何も出さない */}
         <SiteSectionSwitch
           pathname={pathname}
           className="mb-3 flex w-full [&>a]:flex-1 [&>a]:text-center"

@@ -1,8 +1,15 @@
-/** 広場トップのパス */
+/** 広場トップのパス。広場の画面はすべてこの下に置く */
 export const PLAZA_PATH = "/plaza";
 
 /** 広場トップの1ページあたりの議題の数 */
 export const PLAZA_TOPICS_PER_PAGE = 20;
+
+/**
+ * ページ番号の上限。SQL 関数の位置（p_offset）は integer なので、それを超えない番号にする
+ *
+ * 上限を超える番号は上限に丸め、そのあと一覧の読み込みが最後のページに丸める。
+ */
+export const PLAZA_MAX_PAGE = Math.floor(2_147_483_647 / PLAZA_TOPICS_PER_PAGE);
 
 /**
  * 検索語の長さの上限。これより長い分は切り捨てる
@@ -48,14 +55,16 @@ export function parsePlazaQuery(raw: string | string[] | undefined): string {
 /**
  * ページ番号は正の整数だけを受け付ける。「0」「-1」「1.5」「abc」は1ページ目に倒す
  *
- * 件数を超える番号はここでは丸めない（総数は検索のあとで決まる）。
+ * 件数を超える番号はここでは丸めない（総数は検索のあとで決まる）。ただし、SQL 関数に渡せない
+ * 大きな番号は上限（PLAZA_MAX_PAGE）に丸める。桁が多すぎて整数として読めない番号も上限にする。
  */
 export function parsePlazaPage(raw: string | string[] | undefined): number {
   const value = firstValue(raw);
   if (!value || !/^\d+$/.test(value)) return 1;
 
   const page = Number(value);
-  return Number.isSafeInteger(page) && page >= 1 ? page : 1;
+  if (page < 1) return 1;
+  return Math.min(page, PLAZA_MAX_PAGE);
 }
 
 /**

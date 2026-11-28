@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  PLAZA_MAX_PAGE,
   PLAZA_QUERY_MAX_LENGTH,
+  PLAZA_TOPICS_PER_PAGE,
   parsePlazaPage,
   parsePlazaQuery,
   plazaListHref,
@@ -48,9 +50,21 @@ describe("parsePlazaPage", () => {
     ["負の数", "-1"],
     ["小数", "1.5"],
     ["数字でない", "abc"],
-    ["大きすぎる", "99999999999999999999"],
   ])("不正な値（%s）は1ページ目にする", (_label, value) => {
     expect(parsePlazaPage(value)).toBe(1);
+  });
+
+  it.each([
+    ["SQL の integer を超える位置になる番号", "200000000"],
+    ["整数として読めないほど大きな番号", "99999999999999999999"],
+  ])("%sは上限に丸める", (_label, value) => {
+    expect(parsePlazaPage(value)).toBe(PLAZA_MAX_PAGE);
+  });
+
+  it("上限のページでも、位置が SQL の integer に収まる", () => {
+    expect((PLAZA_MAX_PAGE - 1) * PLAZA_TOPICS_PER_PAGE).toBeLessThanOrEqual(
+      2_147_483_647
+    );
   });
 
   it("複数指定されたら先頭を使う", () => {

@@ -19,8 +19,14 @@
  */
 export const PLAZA_SEED_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-/** 発行時刻が今より先になっていても受け付ける幅（サーバーの間の時計のずれ） */
-export const PLAZA_SEED_CLOCK_SKEW_MS = 5 * 60 * 1000;
+/**
+ * 発行時刻が今より先になっていても受け付ける幅（サーバーの間の時計のずれ）
+ *
+ * 議題の `opened_at` は管理画面（admin）の時計で、seed の発行時刻は web の時計で書く。
+ * 本番ではどちらも同じホストで動くので、ずれはほぼ無い。幅を広く取ると、発行時刻を先にずらした seed で
+ * 閲覧中にオープンした議題が一覧に入り、ページの境界がずれる余地が広がるので、小さくしておく。
+ */
+export const PLAZA_SEED_CLOCK_SKEW_MS = 60 * 1000;
 
 /** seed の後半（乱数）の形。crypto の 8 バイトを16進数にしたもの */
 const NONCE_PATTERN = /^[0-9a-f]{16}$/;

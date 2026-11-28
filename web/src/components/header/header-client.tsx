@@ -44,14 +44,12 @@ export function HeaderClient({ difficultyLevel }: HeaderClientProps) {
 
           {/*
             議会と AIインタビュー広場の切り替え。スマホの幅では右のボタン群と並ばないので、メニューの中に出す。
-            インタビュー中は、回答から離れる導線を増やさないよう出さない
+            インタビューのチャットの画面では出さない（SiteSectionSwitch の中で判定する）
           */}
-          {!showInterviewActions && (
-            <SiteSectionSwitch
-              pathname={pathname}
-              className="mx-3 hidden sm:inline-flex"
-            />
-          )}
+          <SiteSectionSwitch
+            pathname={pathname}
+            className="mx-3 hidden sm:inline-flex"
+          />
 
           {/* Navigation */}
           <nav
