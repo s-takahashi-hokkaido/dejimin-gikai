@@ -66,6 +66,7 @@
 | public.guard_topic_interview_content | trigger |  | FUNCTION |
 | public.replace_topic_interview_questions | void | p_config_id uuid, p_questions jsonb | FUNCTION |
 | public.open_interview_topic | text | p_topic_id uuid, p_author_user_id uuid, p_opened_at timestamp with time zone, p_closes_at timestamp with time zone, p_author_display_name text, p_author_role text, p_author_faction_name text DEFAULT NULL::text | FUNCTION |
+| public.list_open_plaza_topics | record | p_seed text, p_opened_before timestamp with time zone, p_keyword text DEFAULT NULL::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0 | FUNCTION |
 
 ## Enums
 

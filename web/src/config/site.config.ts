@@ -66,5 +66,12 @@ export const siteConfig = {
     aiChat: true,
     /** AIインタビュー機能（議案当事者へのヒアリング）*/
     aiInterview: true,
+    /**
+     * AIインタビュー広場（議員・候補者が出した議題に、市民が AI インタビューで答える）。
+     * false の間は、広場の画面は 404 を返し、ヘッダーとメニューに入口も出さない。
+     * 公開の準備ができるまで（実装タスク分割の P12）オンにしない。
+     * boolean として宣言するのは、false の定数に絞り込まれて分岐が「到達しない」扱いになるのを避けるため
+     */
+    plaza: false as boolean,
   },
 } as const;
