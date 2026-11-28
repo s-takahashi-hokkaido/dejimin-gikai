@@ -46,6 +46,7 @@ describe("generateOverallSummary（議題）", () => {
       subject: TOPIC,
       totalOpinionsCount: 3,
       totalSessionsCount: 3,
+      respondentsCount: 3,
       model,
     });
 
@@ -82,18 +83,20 @@ describe("generateOverallSummary（議題）", () => {
         subject: TOPIC,
         totalOpinionsCount: 3,
         totalSessionsCount: 3,
+        respondentsCount: 3,
         model,
       })
     ).rejects.toThrow();
   });
 
-  it("回答が1件なら全体像だけを書かせ、2節は定型の文にする", async () => {
+  it("論点に整理できた回答が1件なら全体像だけを書かせ、2節は定型の文にする", async () => {
     const model = createTopicAnalysisMockModel();
     const summaryMd = await generateOverallSummary({
       topics: TOPICS,
       subject: TOPIC,
       totalOpinionsCount: 2,
       totalSessionsCount: 1,
+      respondentsCount: 1,
       model,
     });
 
@@ -107,6 +110,20 @@ describe("generateOverallSummary（議題）", () => {
     expect(callsOf(model).map((c) => c.step)).toEqual(["topic_overview"]);
   });
 
+  it("完了したインタビューが複数でも、意見を寄せたのが1件なら全体像だけを書かせる", async () => {
+    const model = createTopicAnalysisMockModel();
+    await generateOverallSummary({
+      topics: TOPICS,
+      subject: TOPIC,
+      totalOpinionsCount: 2,
+      totalSessionsCount: 3,
+      respondentsCount: 1,
+      model,
+    });
+
+    expect(callsOf(model).map((c) => c.step)).toEqual(["topic_overview"]);
+  });
+
   it("論点が0件なら LLM を呼ばず、定型の文にする", async () => {
     const model = createTopicAnalysisMockModel();
     const summaryMd = await generateOverallSummary({
@@ -114,6 +131,7 @@ describe("generateOverallSummary（議題）", () => {
       subject: TOPIC,
       totalOpinionsCount: 4,
       totalSessionsCount: 3,
+      respondentsCount: 3,
       model,
     });
 
@@ -132,6 +150,7 @@ describe("generateOverallSummary（議案）", () => {
       subject: BILL,
       totalOpinionsCount: 3,
       totalSessionsCount: 2,
+      respondentsCount: 2,
       model,
     });
 

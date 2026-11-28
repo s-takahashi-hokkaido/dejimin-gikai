@@ -481,6 +481,58 @@ describe("論点分析パイプライン（結合）", () => {
       expect([a1.version, a2.version, b1.version]).toEqual([1, 2, 1]);
     });
 
+    it("完了したインタビューが複数でも、意見を寄せたのが1件なら、2節は定型の文になる", async () => {
+      const { topic, config } = await createClosedTopic();
+      await addResponse(config.id);
+      await addResponse(config.id, { opinions: [] });
+      await addResponse(config.id, { withReport: false });
+      const model = createTopicAnalysisMockModel();
+
+      const result = await runTopicAnalysis(
+        { kind: "topic", id: topic.id },
+        { model }
+      );
+
+      if (result.status !== "completed") throw new Error(result.status);
+      const version = await loadVersion(result.versionId);
+      expect(version.summary_md).toBe(
+        composeTopicSummaryMarkdown({
+          overview: DEFAULT_TOPIC_OVERVIEW,
+          agreements: TOPIC_SUMMARY_SINGLE_RESPONSE_SECTION,
+          disagreements: TOPIC_SUMMARY_SINGLE_RESPONSE_SECTION,
+        })
+      );
+      // 件数の注意は、完了したインタビューの数（3件）で書く
+      const calls = callsOf(model);
+      expect(calls.at(-1)?.step).toBe("topic_overview");
+      expect(calls.at(-1)?.prompt).toContain("- 完了したインタビューの数: 3");
+    });
+
+    it("フェーズ2・3でも、バージョンと違う対象の呼び出しは失敗にする", async () => {
+      const { topic, config } = await createClosedTopic();
+      await addResponses(config.id, 2);
+      const other = await createClosedTopic();
+      const start = await createTopicAnalysisVersion(topic.id);
+      if (start.status !== "created") throw new Error(start.status);
+      const model = createTopicAnalysisMockModel();
+
+      await executePhase1(
+        start.versionId,
+        { kind: "topic", id: topic.id },
+        {
+          model,
+        }
+      );
+      await expect(
+        executePhase2(
+          start.versionId,
+          { kind: "topic", id: other.topic.id },
+          { model }
+        )
+      ).rejects.toThrow("バージョンの対象と、指定された対象が一致しません");
+      expect((await loadVersion(start.versionId)).status).toBe("failed");
+    });
+
     it("バージョンと違う対象を指定したフェーズは失敗にする", async () => {
       const { topic, config } = await createClosedTopic();
       await addResponse(config.id);

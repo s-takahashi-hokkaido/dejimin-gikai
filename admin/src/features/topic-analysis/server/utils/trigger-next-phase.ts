@@ -36,7 +36,13 @@ export async function triggerNextPhase(
       "Content-Type": "application/json",
       Authorization: `Bearer ${secret}`,
     },
-    body: JSON.stringify({ versionId, subject }),
+    // 議案のときは旧形式の billId も送る。デプロイの途中で古い版のフェーズが受けても、
+    // 次のフェーズへ対象を渡せるようにするため（古い版は billId だけを読む）
+    body: JSON.stringify({
+      versionId,
+      subject,
+      ...(subject.kind === "bill" ? { billId: subject.id } : {}),
+    }),
   });
 
   if (!response.ok) {

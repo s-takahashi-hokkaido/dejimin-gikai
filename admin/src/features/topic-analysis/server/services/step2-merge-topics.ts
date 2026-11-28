@@ -4,7 +4,7 @@ import { generateObject, type LanguageModel } from "ai";
 import { OPENAI_STRUCTURED_OUTPUT_OPTIONS } from "@/lib/ai/models";
 import { topicMergeSchema } from "../../shared/schemas";
 import type { AnalysisSubject } from "../../shared/types";
-import { buildMergeTopicsPrompt } from "../utils/build-topic-analysis-prompts";
+import { buildMergeTopicsPrompt } from "../../shared/utils/build-topic-analysis-prompts";
 
 /**
  * Step 2: 類似トピックをマージする

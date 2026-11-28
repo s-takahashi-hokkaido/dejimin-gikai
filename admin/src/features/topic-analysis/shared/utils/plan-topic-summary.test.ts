@@ -10,9 +10,9 @@ describe("planTopicSummary", () => {
   it("意見が0件なら LLM を呼ばず、3欄とも定型の文にする", () => {
     expect(
       planTopicSummary({
-        sessionsCount: 3,
         opinionsCount: 0,
         activeTopicsCount: 0,
+        respondentsCount: 0,
       })
     ).toEqual({
       kind: "fixed",
@@ -27,29 +27,19 @@ describe("planTopicSummary", () => {
   it("意見はあるが、どの論点にも分類されなかったときも定型の文にする", () => {
     expect(
       planTopicSummary({
-        sessionsCount: 5,
         opinionsCount: 12,
         activeTopicsCount: 0,
+        respondentsCount: 0,
       }).kind
     ).toBe("fixed");
   });
 
-  it("回答が1件で意見が0件なら、意見0件の扱いを優先する", () => {
+  it("論点に整理できた回答が1件なら、全体像だけを LLM に書かせ、2節は定型の文にする", () => {
     expect(
       planTopicSummary({
-        sessionsCount: 1,
-        opinionsCount: 0,
-        activeTopicsCount: 0,
-      }).kind
-    ).toBe("fixed");
-  });
-
-  it("回答が1件なら、全体像だけを LLM に書かせ、2節は定型の文にする", () => {
-    expect(
-      planTopicSummary({
-        sessionsCount: 1,
         opinionsCount: 4,
         activeTopicsCount: 2,
+        respondentsCount: 1,
       })
     ).toEqual({
       kind: "overview_only",
@@ -60,12 +50,12 @@ describe("planTopicSummary", () => {
 
   it.each([
     2, 9, 10, 50,
-  ])("回答が %i 件なら、3欄とも LLM に書かせる", (sessionsCount) => {
+  ])("論点に整理できた回答が %i 件なら、3欄とも LLM に書かせる", (respondentsCount) => {
     expect(
       planTopicSummary({
-        sessionsCount,
-        opinionsCount: sessionsCount * 2,
+        opinionsCount: respondentsCount * 2,
         activeTopicsCount: 3,
+        respondentsCount,
       })
     ).toEqual({ kind: "full" });
   });

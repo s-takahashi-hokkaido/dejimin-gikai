@@ -8,7 +8,7 @@ import {
 } from "../../shared/constants";
 import { topicExtractionSchema } from "../../shared/schemas";
 import type { AnalysisSubject, FlatOpinion } from "../../shared/types";
-import { buildExtractTopicsPrompt } from "../utils/build-topic-analysis-prompts";
+import { buildExtractTopicsPrompt } from "../../shared/utils/build-topic-analysis-prompts";
 
 function chunk<T>(array: T[], size: number): T[][] {
   const chunks: T[][] = [];

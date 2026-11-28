@@ -171,7 +171,11 @@ async function fetchAnalysisSource(
   return { subject: billSubject, reports, sessionsCount: reports.length };
 }
 
-/** バージョンの対象が、呼び出しで渡された対象と同じかを確かめる */
+/**
+ * バージョンの対象が、呼び出しで渡された対象と同じかを確かめる
+ *
+ * フェーズの API ルートは body の対象でプロンプトと引用リンクを選ぶので、各フェーズの最初に確かめる
+ */
 async function assertVersionSubject(
   versionId: string,
   subject: InterviewSubjectRef
@@ -267,6 +271,7 @@ async function runPhase2Steps(
   phaseData: PhaseData,
   model: LanguageModel
 ): Promise<PhaseData> {
+  await assertVersionSubject(versionId, subjectRef);
   const flatOpinions = phaseData.flat_opinions!;
   const mergedTopicNames = phaseData.merged_topic_names!;
   const subject = readPhaseSubject(phaseData, subjectRef);
@@ -297,6 +302,7 @@ async function runPhase3Steps(
   phaseData: PhaseData,
   model: LanguageModel
 ): Promise<void> {
+  await assertVersionSubject(versionId, subjectRef);
   const flatOpinions = phaseData.flat_opinions!;
   const mergedTopicNames = phaseData.merged_topic_names!;
   const subject = readPhaseSubject(phaseData, subjectRef);
@@ -329,6 +335,13 @@ async function runPhase3Steps(
     (name) => (topicOpinionsMap.get(name)?.length ?? 0) > 0
   );
 
+  // 論点に分類された意見を寄せた回答の数（議題の全体サマリで、回答1件の扱いを決める。D3 §7）
+  const respondentsCount = new Set(
+    activeTopics.flatMap((name) =>
+      (topicOpinionsMap.get(name) ?? []).map((o) => o.session_id)
+    )
+  ).size;
+
   // Step 5: トピックレポート生成
   await updateVersionStep(versionId, ANALYSIS_STEPS.GENERATE_REPORTS.label);
   console.log("[TopicAnalysis] Step 5: Generating topic reports...");
@@ -356,6 +369,7 @@ async function runPhase3Steps(
     subject,
     totalOpinionsCount: flatOpinions.length,
     totalSessionsCount: phaseData.sessions_count!,
+    respondentsCount,
     model,
   });
 

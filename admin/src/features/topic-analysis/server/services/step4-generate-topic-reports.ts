@@ -9,7 +9,7 @@ import type {
   FlatOpinion,
   RepresentativeOpinion,
 } from "../../shared/types";
-import { buildTopicReportPrompt } from "../utils/build-topic-analysis-prompts";
+import { buildTopicReportPrompt } from "../../shared/utils/build-topic-analysis-prompts";
 import { validateAndReplaceReferences } from "../utils/validate-references";
 
 type TopicReportInput = {

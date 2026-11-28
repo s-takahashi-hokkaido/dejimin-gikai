@@ -13,7 +13,7 @@ import { planTopicSummary } from "../../shared/utils/plan-topic-summary";
 import {
   buildBillOverallSummaryPrompt,
   buildTopicOverallSummaryPrompt,
-} from "../utils/build-topic-analysis-prompts";
+} from "../../shared/utils/build-topic-analysis-prompts";
 
 type TopicSummaryInput = {
   name: string;
@@ -26,6 +26,8 @@ interface GenerateOverallSummaryParams {
   subject: AnalysisSubject;
   totalOpinionsCount: number;
   totalSessionsCount: number;
+  /** 論点に分類された意見を寄せた回答（インタビュー）の数。議題で、回答1件の扱いを決めるのに使う */
+  respondentsCount: number;
   model: LanguageModel;
 }
 
@@ -71,12 +73,13 @@ async function generateTopicOverallSummary({
   subject,
   totalOpinionsCount,
   totalSessionsCount,
+  respondentsCount,
   model,
 }: GenerateOverallSummaryParams): Promise<string> {
   const plan = planTopicSummary({
-    sessionsCount: totalSessionsCount,
     opinionsCount: totalOpinionsCount,
     activeTopicsCount: topics.length,
+    respondentsCount,
   });
 
   if (plan.kind === "fixed") {
