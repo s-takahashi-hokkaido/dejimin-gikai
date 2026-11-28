@@ -56,7 +56,7 @@ describe("generateInitialQuestion 統合テスト", () => {
     const result = await generateInitialQuestion({
       userId: testUser.id,
       sessionId,
-      billId,
+      subject: { kind: "bill", id: billId },
       interviewConfigId,
       deps: { model: mockModel },
     });
@@ -85,7 +85,7 @@ describe("generateInitialQuestion 統合テスト", () => {
     const result = await generateInitialQuestion({
       userId: testUser.id,
       sessionId,
-      billId,
+      subject: { kind: "bill", id: billId },
       interviewConfigId,
       deps: { model: mockModel },
     });
@@ -108,7 +108,7 @@ describe("generateInitialQuestion 統合テスト", () => {
     await generateInitialQuestion({
       userId: testUser.id,
       sessionId,
-      billId,
+      subject: { kind: "bill", id: billId },
       interviewConfigId,
       deps: { model: mockModel },
     });
@@ -139,7 +139,7 @@ describe("generateInitialQuestion 統合テスト", () => {
     const result = await generateInitialQuestion({
       userId: testUser.id,
       sessionId,
-      billId,
+      subject: { kind: "bill", id: billId },
       interviewConfigId,
       deps: { model: mockModel },
     });
@@ -162,7 +162,7 @@ describe("generateInitialQuestion 統合テスト", () => {
     const result = await generateInitialQuestion({
       userId: testUser.id,
       sessionId,
-      billId: nonExistentBillId,
+      subject: { kind: "bill", id: nonExistentBillId },
       interviewConfigId,
       deps: { model: mockModel },
     });

@@ -55,7 +55,7 @@ export async function findInterviewSessionWithConfigById(sessionId: string) {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("interview_sessions")
-    .select("*, interview_configs(bill_id)")
+    .select("*, interview_configs(bill_id, interview_topic_id)")
     .eq("id", sessionId)
     .single();
 

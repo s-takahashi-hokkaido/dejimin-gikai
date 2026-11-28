@@ -1,3 +1,7 @@
+import type {
+  InterviewSubject,
+  InterviewSubjectRef,
+} from "@dejimin-gikai/shared/interview-subject";
 import type { Database } from "@dejimin-gikai/supabase";
 
 // Database types
@@ -24,8 +28,19 @@ export type InterviewQuestion =
 // Request types
 export interface InterviewChatRequestParams {
   messages: Array<{ role: string; content: string }>;
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   currentStage: "chat" | "summary" | "summary_complete";
   isRetry?: boolean;
   nextQuestionId?: string;
 }
+
+/** インタビューの対象の中身と、その見出し */
+export type InterviewSubjectWithHeading = {
+  subject: InterviewSubject;
+  /**
+   * 見出し。最初の挨拶で「〜についてのインタビュー」と示す名前。
+   * 議案は内容のタイトル（内容が無ければ議案名）で、プロンプトに渡す `subject.title`（内容が無ければ空文字）とは別に持つ
+   */
+  heading: string;
+};

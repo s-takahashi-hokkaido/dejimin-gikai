@@ -44,7 +44,7 @@ export function InterviewActionButtons({
         </Button>
         <RestartInterviewButton
           sessionId={sessionInfo.id}
-          billId={billId}
+          subject={{ kind: "bill", id: billId }}
           previewToken={previewToken}
         />
       </>
@@ -75,7 +75,7 @@ export function InterviewActionButtons({
         </Button>
         <RestartInterviewButton
           sessionId={sessionInfo.id}
-          billId={billId}
+          subject={{ kind: "bill", id: billId }}
           previewToken={previewToken}
         />
       </>

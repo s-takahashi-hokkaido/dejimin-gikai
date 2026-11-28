@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import type { LanguageModel } from "ai";
 import { getChatSupabaseUser } from "@/features/chat/server/utils/supabase-server";
 import { generateInitialQuestion } from "@/features/interview-session/server/services/generate-initial-question";
@@ -26,7 +27,7 @@ type InitializeInterviewChatResult = {
  * セッション取得/作成、メッセージ履歴取得、最初の質問生成を行う
  */
 export async function initializeInterviewChat(
-  billId: string,
+  subject: InterviewSubjectRef,
   interviewConfigId: string,
   deps?: InitializeInterviewChatDeps
 ): Promise<InitializeInterviewChatResult> {
@@ -60,7 +61,7 @@ export async function initializeInterviewChat(
     const initialQuestion = await generateInitialQuestion({
       userId: user.id,
       sessionId: session.id,
-      billId,
+      subject,
       interviewConfigId,
       deps: { model: deps?.model },
     });

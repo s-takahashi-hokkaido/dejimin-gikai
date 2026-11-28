@@ -1,10 +1,10 @@
 import "server-only";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { openai } from "@ai-sdk/openai";
 import { generateText, type LanguageModel, Output } from "ai";
-import { getBillByIdAdmin } from "@/features/bills/server/loaders/get-bill-by-id-admin";
 import { recordChatUsage } from "@/features/chat/server/services/cost-tracker";
-import { getInterviewConfigAdmin } from "@/features/interview-config/server/loaders/get-interview-config-admin";
+import { getInterviewConfigForSubject } from "@/features/interview-config/server/loaders/get-interview-config-for-subject";
 import { getInterviewQuestions } from "@/features/interview-config/server/loaders/get-interview-questions";
 import {
   DEFAULT_INTERVIEW_CHAT_MODEL,
@@ -12,7 +12,10 @@ import {
 } from "@/lib/ai/models";
 import { interviewChatTextSchema } from "../../shared/schemas";
 import type { InterviewMessage } from "../../shared/types";
+import { buildInitialQuestionPrompt } from "../../shared/utils/build-initial-question-prompt";
+import { subjectUsageMetadata } from "../../shared/utils/interview-subject-request";
 import { overrideInitialTopicTitle } from "../../shared/utils/override-initial-topic-title";
+import { getInterviewSubjectWithHeading } from "../loaders/get-interview-subject";
 import { createInterviewMessage } from "../repositories/interview-session-repository";
 import { buildInterviewSystemPrompt } from "../utils/build-interview-system-prompt";
 import { assertWithinCostLimit } from "./handle-interview-chat-request";
@@ -20,7 +23,8 @@ import { assertWithinCostLimit } from "./handle-interview-chat-request";
 type GenerateInitialQuestionParams = {
   userId: string;
   sessionId: string;
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   interviewConfigId: string;
   deps?: GenerateQuestionDeps;
 };
@@ -38,7 +42,7 @@ export type GenerateQuestionDeps = {
 export async function generateInitialQuestion({
   userId,
   sessionId,
-  billId,
+  subject,
   interviewConfigId,
   deps,
 }: GenerateInitialQuestionParams): Promise<InterviewMessage | null> {
@@ -46,11 +50,11 @@ export async function generateInitialQuestion({
     // 利用者の回答と同じ上限を掛ける。上限到達時は ChatError になり、下の catch で null を返す
     await assertWithinCostLimit(userId);
 
-    // インタビュー設定と議案情報を取得
+    // インタビュー設定と対象の情報を取得
     // どちらもサーバーサイドでの生成処理のため、常にAdmin用（非公開制限なし）を使用する
-    const [interviewConfig, bill, questions] = await Promise.all([
-      getInterviewConfigAdmin(billId),
-      getBillByIdAdmin(billId),
+    const [interviewConfig, subjectWithHeading, questions] = await Promise.all([
+      getInterviewConfigForSubject(subject),
+      getInterviewSubjectWithHeading(subject),
       getInterviewQuestions(interviewConfigId),
     ]);
 
@@ -60,7 +64,7 @@ export async function generateInitialQuestion({
 
     // プロンプトを構築（初期質問なので currentStage は chat、askedQuestionIds は空）
     const systemPrompt = buildInterviewSystemPrompt({
-      bill,
+      subject: subjectWithHeading?.subject ?? null,
       interviewConfig,
       questions,
       currentStage: "chat",
@@ -68,9 +72,11 @@ export async function generateInitialQuestion({
     });
 
     // インタビュー開始の指示を追加（最初の質問にはクイックリプライとquestion_idを含める）
-    const firstQuestionId = questions[0]?.id;
-    const billTitle = bill?.bill_content?.title ?? bill?.name ?? "この議案";
-    const enhancedSystemPrompt = `${systemPrompt}\n\n## 重要: これはインタビューの開始です。ユーザーからのメッセージはありません。事前定義質問の最初の質問から始めてください。挨拶は温かく丁寧に（2文程度）、「${billTitle}」についてのインタビューであることを明確に伝えた上で、すぐに最初の質問をしてください。最初の質問にクイックリプライが設定されている場合は、必ず quick_replies フィールドに含めてください。${firstQuestionId ? `最初の質問は ID: ${firstQuestionId} であり、レスポンスの question_id にこの値を含めてください。` : ""}`;
+    const enhancedSystemPrompt = buildInitialQuestionPrompt({
+      systemPrompt,
+      heading: subjectWithHeading?.heading ?? null,
+      firstQuestionId: questions[0]?.id,
+    });
 
     // メッセージ履歴なしで最初の質問を生成（構造化出力）
     const modelId = interviewConfig.chat_model ?? DEFAULT_INTERVIEW_CHAT_MODEL;
@@ -90,7 +96,11 @@ export async function generateInitialQuestion({
         promptName: "interview-initial-question",
         model: modelId,
         usage: result.usage,
-        metadata: { feature: "interview", billId, stage: "chat" },
+        metadata: {
+          feature: "interview",
+          ...subjectUsageMetadata(subject),
+          stage: "chat",
+        },
       });
     } catch (err) {
       console.error("Failed to record interview usage:", err);

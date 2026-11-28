@@ -3,6 +3,7 @@ import {
   BILL_STATUS_ORDER,
   type BillWithContent,
 } from "@/features/bills/shared/types";
+import { subjectFromBill } from "./subject-from-bill";
 import { buildSummarySystemPrompt } from "./build-summary-system-prompt";
 
 const makeBill = (
@@ -47,7 +48,7 @@ const makeBill = (
 describe("buildSummarySystemPrompt", () => {
   it("正常なbill情報・テーマ・メッセージでプロンプトに全情報が含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: ["医療", "教育"] },
       messages: [
         { role: "assistant", content: "こんにちは" },
@@ -66,7 +67,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("bill=nullの場合のフォールバック（空文字）", () => {
     const result = buildSummarySystemPrompt({
-      bill: null,
+      subject: null,
       interviewConfig: { themes: ["テーマ1"] },
       messages: [{ role: "user", content: "テスト" }],
     });
@@ -78,7 +79,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("テーマ未設定の場合「（テーマ未設定）」が含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: null,
       messages: [{ role: "user", content: "テスト" }],
     });
@@ -88,7 +89,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("テーマが複数ある場合、全テーマが「- テーマ名」形式で含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: ["経済", "環境", "安全保障"] },
       messages: [],
     });
@@ -100,7 +101,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("メッセージ空配列の場合エラーなく動く", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: ["テーマ1"] },
       messages: [],
     });
@@ -110,7 +111,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("会話履歴が 'role: content' フォーマットで含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: [] },
       messages: [
         { role: "assistant", content: "質問1" },
@@ -127,7 +128,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("IDつきのuserメッセージが msg_id 付きフォーマットで含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: [] },
       messages: [
         { role: "assistant", content: "質問1" },
@@ -145,7 +146,7 @@ describe("buildSummarySystemPrompt", () => {
 
   it("source_message_idの指示がプロンプトに含まれる", () => {
     const result = buildSummarySystemPrompt({
-      bill: makeBill(),
+      subject: subjectFromBill(makeBill()),
       interviewConfig: { themes: [] },
       messages: [],
     });

@@ -22,7 +22,7 @@ export default function SummaryInputPreview() {
           <div className="w-full max-w-md">
             <InterviewSummaryInput
               sessionId="mock-session-001"
-              billId="mock-bill-001"
+              subject={{ kind: "bill", id: "mock-bill-001" }}
               hasReport={false}
               input={input}
               onInputChange={setInput}
@@ -42,7 +42,7 @@ export default function SummaryInputPreview() {
           <div className="w-full max-w-md">
             <InterviewSummaryInput
               sessionId="mock-session-001"
-              billId="mock-bill-001"
+              subject={{ kind: "bill", id: "mock-bill-001" }}
               hasReport={true}
               input={input}
               onInputChange={setInput}

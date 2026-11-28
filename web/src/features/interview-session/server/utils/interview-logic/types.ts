@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { BillWithContent } from "@/features/bills/shared/types";
+import type { InterviewSubject } from "@dejimin-gikai/shared/interview-subject";
 import type { getInterviewConfig } from "@/features/interview-config/server/loaders/get-interview-config";
 import type { getInterviewQuestions } from "@/features/interview-config/server/loaders/get-interview-questions";
 
@@ -8,7 +8,7 @@ import type { getInterviewQuestions } from "@/features/interview-config/server/l
  * システムプロンプト構築用パラメータ
  */
 export interface InterviewPromptParams {
-  bill: BillWithContent | null;
+  subject: InterviewSubject | null;
   interviewConfig: Awaited<ReturnType<typeof getInterviewConfig>>;
   questions: Awaited<ReturnType<typeof getInterviewQuestions>>;
   nextQuestionId?: string;

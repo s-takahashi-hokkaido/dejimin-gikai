@@ -1,5 +1,6 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { SquareArrowOutUpRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
@@ -7,7 +8,7 @@ import {
   Conversation,
   ConversationContent,
 } from "@/components/ai-elements/conversation";
-import { getBillDetailLink } from "@/features/interview-config/shared/utils/interview-links";
+import { getSubjectDetailLink } from "@/features/interview-config/shared/utils/interview-links";
 import { useInterviewChat } from "../hooks/use-interview-chat";
 import { useInterviewRating } from "../hooks/use-interview-rating";
 import { useInterviewTimer } from "../hooks/use-interview-timer";
@@ -22,8 +23,10 @@ import { QuickReplyButtons } from "./quick-reply-buttons";
 import { TimeUpPrompt } from "./time-up-prompt";
 
 interface InterviewChatClientProps {
-  billId: string;
-  billTitle: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
+  /** 対象の見出し（対象の詳細ページへのリンクに出す） */
+  subjectTitle: string;
   sessionId: string;
   initialMessages: Array<{
     id: string;
@@ -40,8 +43,8 @@ interface InterviewChatClientProps {
 }
 
 export function InterviewChatClient({
-  billId,
-  billTitle,
+  subject,
+  subjectTitle,
   sessionId,
   initialMessages,
   mode,
@@ -68,7 +71,7 @@ export function InterviewChatClient({
     handleRetry,
     handleResumeInterview,
   } = useInterviewChat({
-    billId,
+    subject,
     initialMessages,
   });
 
@@ -166,15 +169,15 @@ export function InterviewChatClient({
         )}
         <Conversation className="min-h-0 flex-1 overflow-y-auto">
           <ConversationContent className="flex flex-col gap-4">
-            {/* 議案リンク（インタビューを中断しないよう別タブで開く） */}
+            {/* 対象（議案・議題）へのリンク（インタビューを中断しないよう別タブで開く） */}
             <div className="flex flex-col">
               <Link
-                href={getBillDetailLink(billId, previewToken)}
+                href={getSubjectDetailLink(subject, previewToken)}
                 target="_blank"
                 className="inline-flex items-center gap-1"
               >
                 <span className="text-sm font-medium leading-[1.8] text-primary underline">
-                  {billTitle}
+                  {subjectTitle}
                 </span>
                 <SquareArrowOutUpRight
                   className="size-3.5 text-primary"
@@ -283,7 +286,7 @@ export function InterviewChatClient({
           {(stage === "summary" || stage === "summary_complete") && (
             <InterviewSummaryInput
               sessionId={sessionId}
-              billId={billId}
+              subject={subject}
               hasReport={hasReport}
               previewToken={previewToken}
               input={input}

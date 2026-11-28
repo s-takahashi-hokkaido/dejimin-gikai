@@ -1,8 +1,9 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { getBillDetailLink } from "@/features/interview-config/shared/utils/interview-links";
+import { getSubjectDetailLink } from "@/features/interview-config/shared/utils/interview-links";
 import { archiveInterviewSession } from "../../server/actions/archive-interview-session";
 
 /**
@@ -10,12 +11,12 @@ import { archiveInterviewSession } from "../../server/actions/archive-interview-
  *
  * レポート未生成のまま終了するとセッションが active（=「中断中」）のまま残り、
  * 中断扱い・再開導線が表示されてしまう。終了時はセッションをアーカイブして
- * status を none にし、中断扱いを解消したうえで議案詳細ページへ遷移する。
+ * status を none にし、中断扱いを解消したうえで対象（議案・議題）の詳細ページへ遷移する。
  * アーカイブに失敗してもユーザーは離脱させる（status が変わらなくても致命的ではない）。
  */
 export function useEndInterview(
   sessionId: string,
-  billId: string,
+  subject: InterviewSubjectRef,
   previewToken?: string
 ) {
   const router = useRouter();
@@ -38,7 +39,7 @@ export function useEndInterview(
     } catch (error) {
       console.error("Failed to archive session on end:", error);
     }
-    router.push(getBillDetailLink(billId, previewToken));
+    router.push(getSubjectDetailLink(subject, previewToken));
   };
 
   return { endInterview, isEnding };
