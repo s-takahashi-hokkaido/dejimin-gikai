@@ -14,6 +14,7 @@ import {
 } from "@test-utils/utils";
 import type { LanguageModelUsage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { siteConfig } from "@/config/site.config";
 import { recordChatUsage } from "@/features/chat/server/services/cost-tracker";
 import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
 import { INTERVIEW_NOT_ACCEPTING_MESSAGE } from "@/features/chat/shared/utils/user-facing-error-message";
@@ -49,8 +50,8 @@ import { handleInterviewChatRequest } from "./handle-interview-chat-request";
  */
 
 /**
- * 公開前（機能フラグがオフ）のまま、オープン中の議題の流れを確かめるために、フラグをオンとして渡す
- * （vi.mock は使わず、受付の判定に DI で渡す）。フラグがオフのときの拒否は「機能フラグ」の describe で確かめる
+ * 本物のフラグ（siteConfig.features.plaza）によらず、オープン中の議題の流れを確かめるために、フラグをオンとして渡す
+ * （vi.mock は使わず、受付の判定に DI で渡す）。フラグがオフのときの拒否は「機能フラグ」の describe で、オフを渡して確かめる
  */
 const PLAZA_ON = { plazaEnabled: true };
 const PLAZA_ON_DEPS = {
@@ -59,6 +60,8 @@ const PLAZA_ON_DEPS = {
   getSubject: (subject: InterviewSubjectRef) =>
     getInterviewSubject(subject, PLAZA_ON),
 };
+/** 広場を切り戻した（フラグをオフにした）ときの拒否を確かめるために渡す */
+const PLAZA_OFF = { plazaEnabled: false };
 
 function createGetUser(userId: string): GetUserFn {
   return async () => ({ data: { user: { id: userId } }, error: null });
@@ -546,44 +549,81 @@ describe("議題へのインタビュー（P7）", () => {
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 
-  describe("機能フラグ（公開前）", () => {
-    it("広場のフラグがオフ（今の設定）なら、オープン中の議題でも API から回答できない", async () => {
+  describe("機能フラグ", () => {
+    it("広場のフラグがオフなら、オープン中の議題でも API から回答できない", async () => {
       const { topic, config } = await createTopic();
       const session = await createSession(config.id);
       const chatModel = createStreamMock([chatResponse]);
 
-      // 差し替えずに本物のフラグ（siteConfig.features.plaza。P12 まではオフ）を読む
+      // 広場を切り戻したとき（siteConfig.features.plaza を false にしたとき）と同じ判定になる
       await expect(
         handleInterviewChatRequest({
-          messages: [{ role: "user", content: "公開前の回答" }],
+          messages: [{ role: "user", content: "フラグがオフのときの回答" }],
           subject: { kind: "topic", id: topic.id },
           currentStage: "chat",
           deps: {
             chatModel,
             getSession: async () => session,
             getMessages: async () => [],
+            getInterviewConfig: (subject: InterviewSubjectRef) =>
+              getInterviewConfigForSubject(subject, PLAZA_OFF),
+            getSubject: (subject: InterviewSubjectRef) =>
+              getInterviewSubject(subject, PLAZA_OFF),
           },
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
         initializeInterviewChat({ kind: "topic", id: topic.id }, config.id, {
           getUser: createGetUser(testUser.id),
+          ...PLAZA_OFF,
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
         createInterviewSessionCore({
           interviewConfigId: config.id,
-          deps: { getUser: createGetUser(testUser.id) },
+          deps: { getUser: createGetUser(testUser.id), ...PLAZA_OFF },
         })
       ).rejects.toBeInstanceOf(ChatError);
       await expect(
-        assertSessionAcceptsResponses(session.id)
+        assertSessionAcceptsResponses(session.id, PLAZA_OFF)
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
 
       expect(await findInterviewMessagesBySessionId(session.id)).toHaveLength(
         0
       );
       expect(chatModel.doStreamCalls).toHaveLength(0);
+    });
+
+    it("オプションを渡さなければ、本物のフラグ（siteConfig.features.plaza）で判定する", async () => {
+      // 既定の経路（API・画面が使う）が設定を読むことを、オンでもオフでも同じテストで確かめる
+      const { topic, config } = await createTopic();
+      const session = await createSession(config.id);
+      const ref: InterviewSubjectRef = { kind: "topic", id: topic.id };
+      const configured = { plazaEnabled: siteConfig.features.plaza };
+      const outcome = (promise: Promise<unknown>) =>
+        promise.then(
+          () => "accepted",
+          (error) => (error instanceof ChatError ? error.code : String(error))
+        );
+
+      expect(await outcome(assertConfigAcceptsResponses(config.id))).toBe(
+        await outcome(assertConfigAcceptsResponses(config.id, configured))
+      );
+      expect(await outcome(assertSessionAcceptsResponses(session.id))).toBe(
+        await outcome(assertSessionAcceptsResponses(session.id, configured))
+      );
+      expect(await getInterviewConfigForSubject(ref)).toEqual(
+        await getInterviewConfigForSubject(ref, configured)
+      );
+      expect(await getInterviewSubject(ref)).toEqual(
+        await getInterviewSubject(ref, configured)
+      );
+      // オンとオフで結果が分かれる（上の比較が、フラグの値に意味のある違いを見ている）
+      expect(
+        await outcome(assertConfigAcceptsResponses(config.id, PLAZA_ON))
+      ).not.toBe(
+        await outcome(assertConfigAcceptsResponses(config.id, PLAZA_OFF))
+      );
     });
   });
 

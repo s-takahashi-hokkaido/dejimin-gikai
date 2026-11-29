@@ -16,14 +16,14 @@ import { ReportMetaInfo } from "../../shared/components/report-meta-info";
 import { parseOpinions } from "../../shared/utils/format-utils";
 import { isTopicReportPublished } from "../../shared/utils/report-access";
 import { countCharacters } from "../../shared/utils/report-utils";
-import { getReportWithMessages } from "../loaders/get-report-with-messages";
+import { getReportWithMessagesForPage } from "../loaders/get-report-with-messages";
 
 interface ReportChatLogPageProps {
   reportId: string;
 }
 
 export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
-  const data = await getReportWithMessages(reportId);
+  const data = await getReportWithMessagesForPage(reportId);
 
   if (!data) {
     notFound();

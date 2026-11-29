@@ -1,14 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { siteConfig } from "@/config/site.config";
 
 /**
  * AIインタビュー広場のページが、機能フラグ（siteConfig.features.plaza）を確かめているか
  *
- * 公開までは、フラグがオフなら画面を 404 にする（実装タスク分割 §0）。
+ * フラグがオフなら画面を 404 にする（実装タスク分割 §0。P12 でオンにした後も、切り戻せるように残す）。
  * 入口を隠すだけでは URL を直接開けてしまうので、ページごとに確かめる。
- * 広場の下にページを足したとき（P6・P7・P10）も、このテストが確かめる。
+ * 広場の下にページを足したときも、このテストが確かめる。
  */
 const PLAZA_DIR = __dirname;
 
@@ -43,10 +42,5 @@ describe("AIインタビュー広場のページの機能フラグ", () => {
 
     expect(flagCheck).toBeGreaterThan(-1);
     expect(firstAwait === -1 || flagCheck < firstAwait).toBe(true);
-  });
-
-  // P12（仕上げと公開）でオンにするときに、このテストを外す
-  it("公開の準備ができるまで、フラグはオフのまま", () => {
-    expect(siteConfig.features.plaza).toBe(false);
   });
 });

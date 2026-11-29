@@ -127,6 +127,8 @@ chmod 600 /srv/gikai/admin.env
 | `BASIC_AUTH_USER` / `BASIC_AUTH_PASSWORD` | ○ | ✕ | VPS では**設定しない**。Basic 認証はホストの nginx で掛ける |
 | `ADMIN_BASIC_AUTH_USER` / `ADMIN_BASIC_AUTH_PASSWORD` | ✕ | ○ | 同上 |
 | `ADMIN_ENABLE_CLAUDE_CLI` / `CLAUDE_CLI_PATH` | ✕ | ○ | VPS では**設定しない**（Claude CLI を使う機能はローカル専用） |
+| `ADMIN_ENABLE_PLAZA` | ✕ | ○ | AIインタビュー広場の管理画面と自動クローズ。`true` のときだけ有効。公開（P12）から VPS でも `true`。web 側は `site.config.ts` の `features.plaza`（コード）で切り替える |
+| `ADMIN_PLAZA_CONFIG_GENERATION_DAILY_COST_LIMIT_USD` | ✕ | ○ | 議題の作成者1人が、インタビュー設定の AI 生成に1日に使える金額。未設定なら 1 |
 
 `NEXT_PUBLIC_*` はビルド時に JS へ埋め込まれるので、**env ファイルだけ直してもブラウザ側には反映されない。**
 値を変えたら GitHub の Variables も直して、デプロイをやり直す。

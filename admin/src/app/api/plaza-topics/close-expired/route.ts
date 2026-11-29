@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // 公開前（機能フラグがオフ）は何もしない。cron は公開前から置いておけるように、失敗にはしない
+  // 機能フラグがオフなら何もしない。cron を公開前から（切り戻した後も）置いておけるように、失敗にはしない
   if (!env.plazaEnabled) {
     return Response.json({ enabled: false });
   }

@@ -16,7 +16,7 @@
 トークンは `/srv/gikai/admin.env` から読む（cron を動かす `ubuntu` が読めること。`admin.env` は `ubuntu` 所有の 600）。
 ホストの nginx を通さないので、公開前の Basic 認証には当たらない。宛先と env ファイルは `ADMIN_URL`・`ADMIN_ENV_FILE` で変えられる。
 
-- admin の機能フラグ（`ADMIN_ENABLE_PLAZA`）がオフの間は `{"enabled":false}` が返り、何もしない。公開前から置いておいてよい
+- admin の機能フラグ（`ADMIN_ENABLE_PLAZA`）がオフの間は `{"enabled":false}` が返り、何もしない（公開前から置いておけるようにした。公開の手順は構築手順 §5「AIインタビュー広場を公開する時」）
 - 応答の `closedTopicIds` が期限切れでクローズした議題、`reportTopicIds` がレポートの作成を始めた（作り直す）議題、
   `staleVersionIds` が作成中のまま2時間以上進まなかったため失敗にした分析。
   `closeFailedTopicIds` はクローズに失敗した議題で、1件でもあれば admin は 500 を返し、スクリプトは `ERROR:` を出して失敗する（次の日にもう一度試す）
@@ -40,7 +40,7 @@ sudo install -o root -g root -m 644 /srv/supabase/cron/gikai /etc/cron.d/gikai
 # 手で1回流して確かめる（cron を待たない）
 /srv/supabase/scripts/backup.sh
 /srv/supabase/scripts/delete-expired-chat-logs.sh
-/srv/supabase/scripts/close-expired-plaza-topics.sh   # 公開前は「応答: {"enabled":false}」
+/srv/supabase/scripts/close-expired-plaza-topics.sh   # ADMIN_ENABLE_PLAZA がオフなら「応答: {"enabled":false}」
 ls -la /srv/backups/"$(date +%Y%m%d)"
 ```
 

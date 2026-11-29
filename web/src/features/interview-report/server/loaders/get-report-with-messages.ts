@@ -1,6 +1,7 @@
 import "server-only";
 
 import { subjectRefFromConfig } from "@dejimin-gikai/shared/interview-subject";
+import { cache } from "react";
 import {
   getAuthenticatedUser,
   isSessionOwner,
@@ -121,3 +122,11 @@ export async function getReportWithMessages(
     subject,
   };
 }
+
+/**
+ * 会話ログのページ用（メタデータとページで2回呼ぶため、React cache() でリクエスト内の DB 呼び出しをまとめる）
+ */
+export const getReportWithMessagesForPage = cache(
+  (reportId: string): Promise<ReportWithMessages | null> =>
+    getReportWithMessages(reportId)
+);
