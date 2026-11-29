@@ -1,15 +1,17 @@
 import "server-only";
 
-import { CalendarClock } from "lucide-react";
+import { ArrowDown, CalendarClock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { PlazaTopicAuthorLine } from "../../client/components/plaza-topic-author-line";
 import { PlazaTopicStartButton } from "../../client/components/plaza-topic-start-button";
 import type { PlazaTopicDetail } from "../../shared/types/plaza-topic";
 import { plazaTopicAcceptsResponses } from "../../shared/utils/build-plaza-topic-detail";
+import { PLAZA_TOPIC_REPORT_ANCHOR } from "../../shared/utils/build-plaza-topic-report";
 import { formatPlazaTopicSchedule } from "../../shared/utils/format-plaza-topic-schedule";
 
 /**
- * 議題詳細の見出し。状態・タイトル・作成者・受付の日付と、オープン中ならインタビューの開始ボタン
+ * 議題詳細の見出し。状態・タイトル・作成者・受付の日付と、オープン中ならインタビューの開始ボタン、
+ * クローズ済みなら本文の下のレポートへのリンク
  *
  * 作成者は必ず出す（機能設計 §2 の決定 12、設計思想 2-2）。
  */
@@ -32,10 +34,18 @@ export function PlazaTopicDetailHeader({ topic }: { topic: PlazaTopicDetail }) {
         </p>
       </div>
 
-      {acceptsResponses && (
+      {acceptsResponses ? (
         <div className="pt-1">
           <PlazaTopicStartButton topicId={topic.id} />
         </div>
+      ) : (
+        <a
+          href={`#${PLAZA_TOPIC_REPORT_ANCHOR}`}
+          className="inline-flex w-fit items-center gap-1 text-sm font-bold underline hover:opacity-70"
+        >
+          <ArrowDown className="h-4 w-4" aria-hidden />
+          レポートを読む
+        </a>
       )}
     </header>
   );

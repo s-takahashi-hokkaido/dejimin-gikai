@@ -3,14 +3,22 @@ import "server-only";
 import { createAdminClient } from "@dejimin-gikai/supabase";
 import type { ReactionCounts, ReactionType } from "../../shared/types";
 
-interface ReportPublicStatus {
-  isPublic: boolean;
+/** リアクションできるかを決めるのに使う、レポートの公開の状態（判定は canReactToReport） */
+export interface ReportPublicStatus {
+  /** レポートが見つかったか */
+  found: boolean;
+  isPublicByUser: boolean;
+  isPublicByAdmin: boolean;
+  /** 議案のレポートなら議案の ID */
   billId: string | null;
+  /** 議題（AIインタビュー広場）のレポートなら、議題の状態と取り下げ */
+  topic: { status: string; withdrawnAt: string | null } | null;
 }
 
 /**
- * レポートが公開されているか確認し、紐づくbillIdもサーバー側で解決して返す
- * ユーザー公開設定(is_public_by_user)と管理者公開設定(is_public_by_admin)の両方がtrueの場合のみ公開
+ * レポートの公開の状態と、紐づく議案・議題をサーバー側で解決して返す
+ *
+ * 公開してよいかの判定は canReactToReport（議案: 本人と運営者の公開。議題: ほかにクローズ済みであること。K6）。
  */
 export async function getReportPublicStatus(
   reportId: string
@@ -19,23 +27,38 @@ export async function getReportPublicStatus(
   const { data, error } = await supabase
     .from("interview_report")
     .select(
-      "is_public_by_admin, is_public_by_user, interview_sessions(interview_configs(bill_id))"
+      "is_public_by_admin, is_public_by_user, interview_sessions(interview_configs(bill_id, interview_topics(status, withdrawn_at)))"
     )
     .eq("id", reportId)
-    .single();
+    .maybeSingle();
 
   if (error || !data) {
-    return { isPublic: false, billId: null };
+    return {
+      found: false,
+      isPublicByUser: false,
+      isPublicByAdmin: false,
+      billId: null,
+      topic: null,
+    };
   }
 
   const session = data.interview_sessions as {
-    interview_configs: { bill_id: string } | null;
+    interview_configs: {
+      bill_id: string | null;
+      interview_topics: { status: string; withdrawn_at: string | null } | null;
+    } | null;
   } | null;
-  const billId = session?.interview_configs?.bill_id ?? null;
+  const config = session?.interview_configs ?? null;
+  const topic = config?.interview_topics ?? null;
 
   return {
-    isPublic: data.is_public_by_admin && data.is_public_by_user,
-    billId,
+    found: true,
+    isPublicByUser: data.is_public_by_user,
+    isPublicByAdmin: data.is_public_by_admin,
+    billId: config?.bill_id ?? null,
+    topic: topic
+      ? { status: topic.status, withdrawnAt: topic.withdrawn_at }
+      : null,
   };
 }
 

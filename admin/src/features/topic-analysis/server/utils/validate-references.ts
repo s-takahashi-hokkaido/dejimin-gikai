@@ -13,7 +13,8 @@ import { responseDetailPath } from "@/features/interview-reports/shared/utils/re
  *
  * リンク先は admin の回答の詳細（議案: `/bills/{id}/reports/{sessionId}` ／
  * 議題: `/plaza-topics/{id}/responses/{sessionId}`）。web で議題のレポートを表示するとき（P10）は、
- * このパスからセッションを読み取り、web の個別レポート（本人が公開に同意したもの）へ張り替えるか、リンクを外す。
+ * このパスからセッションを読み取り、web の個別レポート（本人が公開に同意したもの）へ張り替えるか、リンクを外す
+ * （web の rewriteReportReferences。このリンクの形を変えるときは、web も合わせて直す）。
  */
 export function validateAndReplaceReferences(
   descriptionMd: string,

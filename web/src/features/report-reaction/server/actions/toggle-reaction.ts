@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { siteConfig } from "@/config/site.config";
 import { getAuthenticatedUser } from "@/features/interview-session/server/utils/verify-session-ownership";
 import type { ReactionType } from "../../shared/types";
+import { canReactToReport } from "../../shared/utils/can-react-to-report";
 import {
   deleteReaction,
   findUserReaction,
@@ -40,8 +42,15 @@ export async function toggleReaction(
 
   try {
     // レポートが公開されているか確認し、紐づくbillIdもサーバー側で取得
-    const { isPublic, billId } = await getReportPublicStatus(reportId);
-    if (!isPublic) {
+    // （議題のレポートは、クローズ後に公開したものだけ。canReactToReport）
+    const publicStatus = await getReportPublicStatus(reportId);
+    const { billId } = publicStatus;
+    if (
+      !canReactToReport({
+        ...publicStatus,
+        plazaEnabled: siteConfig.features.plaza,
+      })
+    ) {
       return {
         success: false,
         error: "公開されていないレポートにはリアクションできません",

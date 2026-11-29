@@ -22,9 +22,9 @@ export type PlazaTopicListItem = {
   closesAt: string | null;
 };
 
-/** 広場トップの一覧の1ページ分 */
-export type PlazaTopicPage = {
-  items: PlazaTopicListItem[];
+/** 広場の一覧（広場トップ・レポート一覧）の1ページ分 */
+export type PlazaPage<Item> = {
+  items: Item[];
   /** 検索で絞り込んだあとの議題の数 */
   total: number;
   /** 範囲外を丸めたあとの現在ページ（1始まり） */
@@ -36,6 +36,9 @@ export type PlazaTopicPage = {
   /** 表示中の末尾が全体の何件目か。0件なら 0 */
   to: number;
 };
+
+/** 広場トップの一覧の1ページ分 */
+export type PlazaTopicPage = PlazaPage<PlazaTopicListItem>;
 
 /**
  * SQL 関数 list_open_plaza_topics の1行

@@ -1,14 +1,12 @@
+import { TOPIC_SUMMARY_HEADINGS } from "@dejimin-gikai/shared/topic-report";
 import type { TopicOverallSummaryResult } from "../schemas";
 
 /**
  * 議題の全体サマリの、必須の2節の見出し（機能設計 §6-2、設計思想 2-8）
  *
- * web のレポートの表示（P10）で節を探すときも、この文言を使う。
+ * web のレポートの表示（P10）で節を探すときも同じ文言を使うので、`@dejimin-gikai/shared/topic-report` に置いている。
  */
-export const TOPIC_SUMMARY_HEADINGS = {
-  agreements: "立場を越えて一致している点",
-  disagreements: "割れている点とその理由",
-} as const;
+export { TOPIC_SUMMARY_HEADINGS };
 
 /**
  * 議題の全体サマリの3つの欄を、summary_md に保存する1つの Markdown にする（D3 §6-3）

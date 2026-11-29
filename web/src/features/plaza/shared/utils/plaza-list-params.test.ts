@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   PLAZA_MAX_PAGE,
+  PLAZA_PATH,
   PLAZA_QUERY_MAX_LENGTH,
+  PLAZA_REPORTS_PATH,
   PLAZA_TOPICS_PER_PAGE,
   parsePlazaPage,
   parsePlazaQuery,
@@ -94,5 +96,18 @@ describe("plazaListHref", () => {
       "a&page=9"
     );
     expect(href).not.toContain("&page=9");
+  });
+
+  it("レポート一覧のパスでも作れる", () => {
+    expect(
+      plazaListHref({ seed, query: "除雪", page: 3 }, PLAZA_REPORTS_PATH)
+    ).toBe(`/plaza/reports?seed=${seed}&q=%E9%99%A4%E9%9B%AA&page=3`);
+  });
+});
+
+describe("PLAZA_REPORTS_PATH", () => {
+  it("広場の下に置く（ヘッダーの切り替えで広場として扱われる）", () => {
+    expect(PLAZA_REPORTS_PATH).toBe("/plaza/reports");
+    expect(PLAZA_REPORTS_PATH.startsWith(`${PLAZA_PATH}/`)).toBe(true);
   });
 });

@@ -1,13 +1,15 @@
 import "server-only";
 
-import { MessagesSquare, Search } from "lucide-react";
+import { ChevronRight, FileText, MessagesSquare, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Container } from "@/components/layouts/container";
 import { BillsPagination } from "@/features/bills/client/components/bill-list/bills-pagination";
+import { PlazaListSearchForm } from "../../client/components/plaza-list-search-form";
 import { PlazaTopicCard } from "../../client/components/plaza-topic-card";
 import {
   PLAZA_PATH,
+  PLAZA_REPORTS_PATH,
   type PlazaListParams,
   type PlazaListSearchParams,
   parsePlazaPage,
@@ -64,24 +66,24 @@ export async function PlazaTopPage({
         </p>
       </div>
 
-      {/* 検索しても seed を引き継ぐ。ページ番号は送らない（1ページ目に戻す） */}
-      <form action={PLAZA_PATH} className="mb-5">
-        <div className="flex h-12 items-center gap-2.5 rounded-full border border-mirai-border bg-white pr-4 pl-5">
-          <Search
-            className="h-[18px] w-[18px] shrink-0 text-mirai-text-muted"
-            aria-hidden
-          />
-          <input
-            type="search"
-            name="q"
-            aria-label="議題を検索"
-            defaultValue={query}
-            placeholder="タイトル・本文・議員名・会派名で探す"
-            className="w-full bg-transparent text-sm outline-none"
-          />
-        </div>
-        <input type="hidden" name="seed" value={seed.value} />
-      </form>
+      <Link
+        href={PLAZA_REPORTS_PATH}
+        className="mb-5 flex items-center justify-between gap-3 rounded-2xl border border-black bg-white px-4 py-3 text-sm font-bold hover:bg-muted/50"
+      >
+        <span className="flex items-center gap-2">
+          <FileText className="h-4 w-4 shrink-0" aria-hidden />
+          受付が終わった議題のレポートを読む
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+      </Link>
+
+      <PlazaListSearchForm
+        action={PLAZA_PATH}
+        seed={seed.value}
+        query={query}
+        label="議題を検索"
+        placeholder="タイトル・本文・議員名・会派名で探す"
+      />
 
       <div id={RESULTS_ANCHOR} className="mb-3 scroll-mt-28">
         <p className="text-[13px] font-bold text-mirai-text-secondary">

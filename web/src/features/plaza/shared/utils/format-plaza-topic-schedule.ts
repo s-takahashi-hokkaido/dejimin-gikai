@@ -20,3 +20,22 @@ export function formatPlazaTopicSchedule(
   const closedOn = topic.closedAt ? formatDateWithWeekday(topic.closedAt) : "";
   return closedOn ? `${closedOn} に受付終了` : "受付終了";
 }
+
+/**
+ * レポートに出す実施期間（オープンした日からクローズした日まで。機能設計 §4-7）
+ *
+ * 例: 「2026年11月1日(日)〜2026年11月20日(金)」。どちらかの日付が読めなければ、読める方だけを出す
+ */
+export function formatPlazaTopicPeriod({
+  openedAt,
+  closedAt,
+}: {
+  openedAt: string;
+  closedAt: string | null;
+}): string {
+  const openedOn = formatDateWithWeekday(openedAt);
+  const closedOn = closedAt ? formatDateWithWeekday(closedAt) : "";
+  if (openedOn && closedOn) return `${openedOn}〜${closedOn}`;
+  if (openedOn) return `${openedOn}〜`;
+  return closedOn ? `〜${closedOn}` : "";
+}
