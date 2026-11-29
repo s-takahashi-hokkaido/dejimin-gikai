@@ -3,7 +3,7 @@ import type {
   PlazaTopicListRow,
   PlazaTopicPage,
 } from "../types/plaza-topic";
-import { parsePlazaTopicAuthorRole } from "./format-plaza-topic-author";
+import { plazaTopicAuthorFromSnapshot } from "./format-plaza-topic-author";
 
 /** ページ番号（1始まり）から、SQL 関数に渡す位置（offset）を求める */
 export function plazaPageOffset(page: number, perPage: number): number {
@@ -26,17 +26,13 @@ export function plazaTotalPages(total: number, perPage: number): number {
 export function toPlazaTopicListItem(
   row: PlazaTopicListRow
 ): PlazaTopicListItem | null {
-  const displayName = row.author_display_name?.trim();
-  if (!displayName) return null;
+  const author = plazaTopicAuthorFromSnapshot(row);
+  if (!author) return null;
 
   return {
     id: row.id,
     title: row.title,
-    author: {
-      displayName,
-      role: parsePlazaTopicAuthorRole(row.author_role),
-      factionName: row.author_faction_name || null,
-    },
+    author,
     closesAt: row.closes_at,
   };
 }

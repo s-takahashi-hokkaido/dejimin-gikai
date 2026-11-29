@@ -1,6 +1,7 @@
 import type {
   PlazaTopicAuthor,
   PlazaTopicAuthorRole,
+  PlazaTopicAuthorSnapshot,
 } from "../types/plaza-topic";
 
 const ROLE_LABELS: Record<PlazaTopicAuthorRole, string> = {
@@ -13,6 +14,25 @@ export function parsePlazaTopicAuthorRole(
   role: string | null
 ): PlazaTopicAuthorRole | null {
   return role === "legislator" || role === "candidate" ? role : null;
+}
+
+/**
+ * 議題の行の写し（author_*）から、作成者を作る
+ *
+ * 名前が無い（空白だけを含む）なら null。議題を出す画面では作成者を必ず出す（設計思想 2-2）ので、
+ * 呼び出し側はその議題を出さない。公開した議題は写しを必ず持つ（CHECK 制約）ので、実際には起きない。
+ */
+export function plazaTopicAuthorFromSnapshot(
+  snapshot: PlazaTopicAuthorSnapshot
+): PlazaTopicAuthor | null {
+  const displayName = snapshot.author_display_name?.trim();
+  if (!displayName) return null;
+
+  return {
+    displayName,
+    role: parsePlazaTopicAuthorRole(snapshot.author_role),
+    factionName: snapshot.author_faction_name || null,
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   formatPlazaTopicAuthor,
   parsePlazaTopicAuthorRole,
   plazaTopicAuthorAffiliation,
+  plazaTopicAuthorFromSnapshot,
 } from "./format-plaza-topic-author";
 
 describe("formatPlazaTopicAuthor", () => {
@@ -78,5 +79,54 @@ describe("parsePlazaTopicAuthorRole", () => {
   it("それ以外は null（運営者は議題を出せない）", () => {
     expect(parsePlazaTopicAuthorRole("admin")).toBeNull();
     expect(parsePlazaTopicAuthorRole(null)).toBeNull();
+  });
+});
+
+describe("plazaTopicAuthorFromSnapshot", () => {
+  it("写しの列から作成者を作る。名前の前後の空白は除く", () => {
+    expect(
+      plazaTopicAuthorFromSnapshot({
+        author_display_name: " 札幌太郎 ",
+        author_role: "legislator",
+        author_faction_name: "市民の会",
+      })
+    ).toEqual({
+      displayName: "札幌太郎",
+      role: "legislator",
+      factionName: "市民の会",
+    });
+  });
+
+  it("会派名が空なら null にする", () => {
+    expect(
+      plazaTopicAuthorFromSnapshot({
+        author_display_name: "北海花子",
+        author_role: "candidate",
+        author_faction_name: "",
+      })?.factionName
+    ).toBeNull();
+  });
+
+  it("知らないロールは null にする", () => {
+    expect(
+      plazaTopicAuthorFromSnapshot({
+        author_display_name: "運営",
+        author_role: "admin",
+        author_faction_name: null,
+      })?.role
+    ).toBeNull();
+  });
+
+  it("名前が無い・空白だけなら null", () => {
+    const snapshot = {
+      author_role: "legislator",
+      author_faction_name: "市民の会",
+    };
+    expect(
+      plazaTopicAuthorFromSnapshot({ ...snapshot, author_display_name: null })
+    ).toBeNull();
+    expect(
+      plazaTopicAuthorFromSnapshot({ ...snapshot, author_display_name: " " })
+    ).toBeNull();
   });
 });
