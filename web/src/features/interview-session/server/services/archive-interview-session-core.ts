@@ -1,10 +1,13 @@
 import "server-only";
 
+import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
+import { INTERVIEW_NOT_ACCEPTING_MESSAGE } from "@/features/chat/shared/utils/user-facing-error-message";
 import { updateInterviewSessionArchived } from "../repositories/interview-session-repository";
 import {
   verifySessionOwnership,
   type LoaderDeps,
 } from "../utils/verify-session-ownership";
+import { assertSessionAcceptsResponses } from "./assert-interview-accepts-responses";
 
 export interface ArchiveInterviewSessionResult {
   success: boolean;
@@ -23,6 +26,20 @@ export async function archiveInterviewSessionCore(
 
   if (!ownershipResult.authorized) {
     return { success: false, error: ownershipResult.error };
+  }
+
+  try {
+    // 受付を終えた議題のセッションは、やり直し（アーカイブ）もさせない（P7。クローズ後は回答を動かさない）
+    await assertSessionAcceptsResponses(sessionId);
+  } catch (error) {
+    if (
+      error instanceof ChatError &&
+      error.code === ChatErrorCode.INTERVIEW_NOT_ACCEPTING
+    ) {
+      return { success: false, error: INTERVIEW_NOT_ACCEPTING_MESSAGE };
+    }
+    console.error("Failed to check interview session subject:", error);
+    return { success: false, error: "アーカイブに失敗しました" };
   }
 
   try {

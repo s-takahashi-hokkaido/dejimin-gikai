@@ -1,10 +1,11 @@
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import type { ReactNode } from "react";
 import { MessageSquareMore } from "lucide-react";
 import Link from "next/link";
 import { SpeechBubble } from "@/components/ui/speech-bubble";
 import { getInterviewChatLogLink } from "@/features/interview-config/shared/utils/interview-links";
 import type { Opinion } from "./opinions-list";
-import { BackToBillButton } from "./back-to-bill-button";
+import { BackToSubjectButton } from "./back-to-subject-button";
 import { IntervieweeInfo } from "./interviewee-info";
 import { OpinionsList } from "./opinions-list";
 import { ReportBreadcrumb } from "./report-breadcrumb";
@@ -12,7 +13,8 @@ import { ReportMetaInfo } from "./report-meta-info";
 
 interface ReportContentProps {
   reportId: string;
-  billId: string;
+  /** インタビューの対象（議案か議題か）。戻るボタンとパンくずの行き先 */
+  subject: InterviewSubjectRef;
   summary: string | null;
   stance: string | null;
   role: string | null;
@@ -27,7 +29,7 @@ interface ReportContentProps {
 
 export function ReportContent({
   reportId,
-  billId,
+  subject,
   summary,
   stance,
   role,
@@ -81,13 +83,13 @@ export function ReportContent({
       {/* 追加セクション（有識者登録バナーなど） */}
       {children}
 
-      {/* 法案の記事に戻るボタン */}
+      {/* 対象（議案の記事・議題）に戻るボタン */}
       <div className="flex flex-col gap-3">
-        <BackToBillButton billId={billId} />
+        <BackToSubjectButton subject={subject} />
       </div>
 
       {/* パンくずリスト */}
-      <ReportBreadcrumb billId={billId} />
+      <ReportBreadcrumb subject={subject} />
     </div>
   );
 }

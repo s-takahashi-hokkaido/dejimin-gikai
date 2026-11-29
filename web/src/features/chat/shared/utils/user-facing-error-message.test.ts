@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DAILY_COST_LIMIT_MESSAGE,
   GENERIC_ERROR_MESSAGE,
+  INTERVIEW_NOT_ACCEPTING_MESSAGE,
   toUserFacingErrorMessage,
 } from "./user-facing-error-message";
 
@@ -9,6 +10,12 @@ describe("toUserFacingErrorMessage", () => {
   it("上限到達の文面はそのまま返す", () => {
     expect(toUserFacingErrorMessage(DAILY_COST_LIMIT_MESSAGE)).toBe(
       DAILY_COST_LIMIT_MESSAGE
+    );
+  });
+
+  it("議題の受付終了の文面はそのまま返す", () => {
+    expect(toUserFacingErrorMessage(INTERVIEW_NOT_ACCEPTING_MESSAGE)).toBe(
+      INTERVIEW_NOT_ACCEPTING_MESSAGE
     );
   });
 

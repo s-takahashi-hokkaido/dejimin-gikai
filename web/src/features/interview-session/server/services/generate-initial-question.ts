@@ -61,6 +61,10 @@ export async function generateInitialQuestion({
     if (!interviewConfig) {
       throw new Error("Interview config not found");
     }
+    // 議題はオープン中だけ。設定と中身を別々に読むので、中身の側でクローズが見えたときも作らない
+    if (subject.kind === "topic" && !subjectWithHeading) {
+      throw new Error("Interview topic is not accepting responses");
+    }
 
     // プロンプトを構築（初期質問なので currentStage は chat、askedQuestionIds は空）
     const systemPrompt = buildInterviewSystemPrompt({
@@ -76,6 +80,7 @@ export async function generateInitialQuestion({
       systemPrompt,
       heading: subjectWithHeading?.heading ?? null,
       firstQuestionId: questions[0]?.id,
+      subjectKind: subject.kind,
     });
 
     // メッセージ履歴なしで最初の質問を生成（構造化出力）

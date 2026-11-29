@@ -1,5 +1,6 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { ArrowRight, FileText } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -8,19 +9,20 @@ import { Button } from "@/components/ui/button";
 import { RestartInterviewButton } from "@/features/interview-session/client/components/restart-interview-button";
 import type { LatestInterviewSession } from "@/features/interview-session/server/loaders/get-latest-interview-session";
 import {
-  getInterviewChatLink,
   getInterviewReportCompleteLink,
+  getSubjectInterviewChatLink,
 } from "@/features/interview-config/shared/utils/interview-links";
 import { InterviewConsentModal } from "./interview-consent-modal";
 
 interface InterviewActionButtonsProps {
-  billId: string;
+  /** インタビューの対象（議案か議題か） */
+  subject: InterviewSubjectRef;
   sessionInfo: LatestInterviewSession | null;
   previewToken?: string;
 }
 
 export function InterviewActionButtons({
-  billId,
+  subject,
   sessionInfo,
   previewToken,
 }: InterviewActionButtonsProps) {
@@ -44,7 +46,7 @@ export function InterviewActionButtons({
         </Button>
         <RestartInterviewButton
           sessionId={sessionInfo.id}
-          subject={{ kind: "bill", id: billId }}
+          subject={subject}
           previewToken={previewToken}
         />
       </>
@@ -53,7 +55,7 @@ export function InterviewActionButtons({
 
   // 進行中の場合は直接遷移
   if (isActive) {
-    const chatLink = getInterviewChatLink(billId, previewToken);
+    const chatLink = getSubjectInterviewChatLink(subject, previewToken);
 
     return (
       <>
@@ -75,7 +77,7 @@ export function InterviewActionButtons({
         </Button>
         <RestartInterviewButton
           sessionId={sessionInfo.id}
-          subject={{ kind: "bill", id: billId }}
+          subject={subject}
           previewToken={previewToken}
         />
       </>
@@ -103,7 +105,7 @@ export function InterviewActionButtons({
       <InterviewConsentModal
         open={showConsentModal}
         onOpenChange={setShowConsentModal}
-        billId={billId}
+        subject={subject}
         previewToken={previewToken}
       />
     </>

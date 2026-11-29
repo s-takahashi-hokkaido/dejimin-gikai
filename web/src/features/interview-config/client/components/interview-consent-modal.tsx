@@ -1,5 +1,6 @@
 "use client";
 
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import { ArrowRight, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,34 +13,32 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { siteConfig } from "@/config/site.config";
-import { getInterviewChatLink } from "@/features/interview-config/shared/utils/interview-links";
-
-const CONSENT_ITEMS = [
-  `回答の内容は、${siteConfig.councilName}の議員や議員選挙の候補者が参照する場合があります。`,
-  "回答の内容は、AIの応答を作るため、米国のOpenAIに送信されます。",
-  "インタビューの最後に公開を許可した場合、要約とやり取りの全文が結果ページで公開されます。",
-  "回答の削除をご希望の場合は、結果ページのURLを添えてお問い合わせください。",
-];
+import { interviewConsentItems } from "@/features/interview-config/shared/utils/interview-consent-texts";
+import { getSubjectInterviewChatLink } from "@/features/interview-config/shared/utils/interview-links";
 
 interface InterviewConsentModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  billId: string;
+  /** インタビューの対象（議案か議題か）。同意事項の文面と遷移先が変わる */
+  subject: InterviewSubjectRef;
   previewToken?: string;
 }
 
 export function InterviewConsentModal({
   open,
   onOpenChange,
-  billId,
+  subject,
   previewToken,
 }: InterviewConsentModalProps) {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const consentItems = interviewConsentItems(subject.kind, {
+    councilName: siteConfig.councilName,
+  });
 
   const handleAgree = () => {
     setIsLoading(true);
-    const destination = getInterviewChatLink(billId, previewToken);
+    const destination = getSubjectInterviewChatLink(subject, previewToken);
     router.push(destination);
   };
 
@@ -59,7 +58,7 @@ export function InterviewConsentModal({
           </p>
 
           <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-gray-700">
-            {CONSENT_ITEMS.map((item) => (
+            {consentItems.map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>

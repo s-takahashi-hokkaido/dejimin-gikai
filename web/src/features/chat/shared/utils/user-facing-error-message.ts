@@ -6,9 +6,18 @@ export const DAILY_COST_LIMIT_MESSAGE =
 export const GENERIC_ERROR_MESSAGE =
   "エラーが発生しました。しばらく待ってから再度お試しください。";
 
+/**
+ * インタビューの対象が回答を受け付けていないときの文面（API の 409 応答）
+ *
+ * AIインタビュー広場で、画面を開いている間に議題がクローズ（または取り下げ）されたときに出る
+ */
+export const INTERVIEW_NOT_ACCEPTING_MESSAGE =
+  "この議題の回答の受付は終了しました。";
+
 const USER_FACING_MESSAGES: ReadonlySet<string> = new Set([
   DAILY_COST_LIMIT_MESSAGE,
   GENERIC_ERROR_MESSAGE,
+  INTERVIEW_NOT_ACCEPTING_MESSAGE,
 ]);
 
 /**

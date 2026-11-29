@@ -445,3 +445,65 @@ export async function cleanupTestInterviewTopic(
   }
   await adminClient.from("interview_topics").delete().eq("id", topicId);
 }
+
+/**
+ * テスト用に、議題とそのインタビュー設定（質問1つ）を作る（AIインタビュー広場 P7）
+ *
+ * 設定は admin の議題の設定と同じ形（モード loop・モデル既定・ナレッジソースなし。D3 §3-1）。
+ * 作成者は null（作成者のアカウントを作らずに、オープン中の議題を何件でも作れるようにする）。
+ * 後片付けは cleanupTestInterviewTopic（セッションごと消す）。
+ */
+export async function createTestTopicInterviewData(
+  topicOverrides: Partial<InterviewTopicInsert> = openTopicColumns()
+) {
+  const topic = await createTestInterviewTopic(null, {
+    title: `テスト議題の問い ${Date.now()}`,
+    body_md: "## 背景\n\nテスト議題の本文",
+    ...topicOverrides,
+  });
+
+  const { data: config, error: configError } = await adminClient
+    .from("interview_configs")
+    .insert({
+      interview_topic_id: topic.id,
+      name: "議題のインタビュー設定",
+      mode: "loop",
+      themes: ["テストのテーマ"],
+      estimated_duration: 10,
+    })
+    .select()
+    .single();
+  if (configError || !config)
+    throw new Error(
+      `議題の interview_config 作成失敗: ${configError?.message}`
+    );
+
+  const { data: question, error: questionError } = await adminClient
+    .from("interview_questions")
+    .insert({
+      interview_config_id: config.id,
+      question: "このことで困った経験はありますか？",
+      question_order: 1,
+    })
+    .select()
+    .single();
+  if (questionError || !question)
+    throw new Error(
+      `議題の interview_question 作成失敗: ${questionError?.message}`
+    );
+
+  return { topic, config, question };
+}
+
+/** テスト用に、オープン中の議題をクローズする（画面を開いたままクローズされた場合を作る） */
+export async function closeTestInterviewTopic(topicId: string): Promise<void> {
+  const { error } = await adminClient
+    .from("interview_topics")
+    .update({
+      status: "closed",
+      closed_at: new Date().toISOString(),
+      closed_reason: "manual",
+    })
+    .eq("id", topicId);
+  if (error) throw new Error(`interview_topic クローズ失敗: ${error.message}`);
+}

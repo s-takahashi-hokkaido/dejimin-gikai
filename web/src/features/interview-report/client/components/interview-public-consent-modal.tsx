@@ -1,10 +1,12 @@
 "use client";
 
+import type { InterviewSubjectKind } from "@dejimin-gikai/shared/interview-subject";
 import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site.config";
+import { publicConsentTexts } from "@/features/interview-config/shared/utils/interview-consent-texts";
 import {
   Dialog,
   DialogContent,
@@ -17,6 +19,8 @@ interface InterviewPublicConsentModalProps {
   onOpenChange: (open: boolean) => void;
   onSubmit: (isPublic: boolean) => void;
   isSubmitting: boolean;
+  /** インタビューの対象の種類。議題では、公開が受付終了後になることなどを示す。省略すると議案 */
+  subjectKind?: InterviewSubjectKind;
 }
 
 function CheckListItem({ children }: { children: ReactNode }) {
@@ -39,7 +43,13 @@ export function InterviewPublicConsentModal({
   onOpenChange,
   onSubmit,
   isSubmitting,
+  subjectKind = "bill",
 }: InterviewPublicConsentModalProps) {
+  const { checkItems, privateNote } = publicConsentTexts(subjectKind, {
+    siteName: siteConfig.siteName,
+    managingParty: siteConfig.managingParty,
+  });
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-md py-9">
@@ -61,20 +71,12 @@ export function InterviewPublicConsentModal({
           </h3>
 
           <div className="space-y-4">
-            <CheckListItem>
-              公開を許可した場合、今後{siteConfig.siteName}
-              にあなたのご意見が匿名で掲載されることがあります。
-            </CheckListItem>
-            <CheckListItem>
-              さまざまな当事者の意見が公開されることで、より深い議案議論が実現できます。
-            </CheckListItem>
+            {checkItems.map((item) => (
+              <CheckListItem key={item}>{item}</CheckListItem>
+            ))}
           </div>
 
-          <p className="text-sm text-black">
-            {siteConfig.managingParty
-              ? `非公開で提出した場合でも、ご意見は${siteConfig.managingParty}の政策検討に活用させていただきます。`
-              : "非公開で提出した場合でも、ご意見は政策検討に活用させていただきます。"}
-          </p>
+          <p className="text-sm text-black">{privateNote}</p>
         </div>
 
         <div className="space-y-3 mt-6">

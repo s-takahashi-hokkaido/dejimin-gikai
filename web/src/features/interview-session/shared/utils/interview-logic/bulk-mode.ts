@@ -21,7 +21,7 @@ export function buildBulkModeSystemPrompt(
     remainingMinutes,
   } = params;
 
-  // 議案の値の取り方は subjectFromBill（P4 より前と同じ）。議題の文面は P7 で分ける
+  // 議案の値の取り方は subjectFromBill（P4 より前と同じ）。議題は bulk を使わない（loop に固定。D3 §4-1・resolveInterviewMode）
   const billName = subject?.name || "";
   const billTitle = subject?.title || "";
   const billSummary = subject?.summary || "";

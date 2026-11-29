@@ -3,6 +3,7 @@ import "server-only";
 import { getChatSupabaseUser } from "@/features/chat/server/utils/supabase-server";
 import type { InterviewSession } from "../../shared/types";
 import { createInterviewSessionRecord } from "../repositories/interview-session-repository";
+import { assertConfigAcceptsResponses } from "./assert-interview-accepts-responses";
 import type { LoaderDeps } from "../utils/verify-session-ownership";
 
 /**
@@ -27,6 +28,9 @@ export async function createInterviewSessionCore({
       `Failed to get user: ${getUserError?.message || "User not found"}`
     );
   }
+
+  // 議題はオープン中だけ回答を受け付ける（P7）。議案はこれまでどおり
+  await assertConfigAcceptsResponses(interviewConfigId);
 
   return await createInterviewSessionRecord({
     interviewConfigId,

@@ -55,7 +55,7 @@ export function getInterviewChatLink(
 /**
  * インタビューの対象（議案・議題）の詳細ページへのリンクを取得
  *
- * 議案は getBillDetailLink と同じ。議題は機能設計 §4-2 のパス案（`/plaza/[topicId]`。P6 で作る）。
+ * 議案は getBillDetailLink と同じ。議題は議題詳細（`/plaza/[topicId]`）。
  * プレビューは議題には広げない（P2b）ので、議題では previewToken を使わない
  */
 export function getSubjectDetailLink(
@@ -71,7 +71,7 @@ export function getSubjectDetailLink(
 /**
  * インタビューの対象のインタビューLPページへのリンクを取得
  *
- * 議案は getInterviewLPLink と同じ。議題は `/plaza/[topicId]/interview`（P7 で作る）
+ * 議案は getInterviewLPLink と同じ。議題は `/plaza/[topicId]/interview`
  */
 export function getSubjectInterviewLPLink(
   subject: InterviewSubjectRef,
@@ -86,7 +86,7 @@ export function getSubjectInterviewLPLink(
 /**
  * インタビューの対象のインタビューチャットページへのリンクを取得
  *
- * 議案は getInterviewChatLink と同じ。議題は `/plaza/[topicId]/interview/chat`（P7 で作る）
+ * 議案は getInterviewChatLink と同じ。議題は `/plaza/[topicId]/interview/chat`
  */
 export function getSubjectInterviewChatLink(
   subject: InterviewSubjectRef,

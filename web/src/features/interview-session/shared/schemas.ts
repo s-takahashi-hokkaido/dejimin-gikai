@@ -1,3 +1,4 @@
+import type { InterviewSubjectKind } from "@dejimin-gikai/shared/interview-subject";
 import { z } from "zod";
 
 // 意見スキーマ
@@ -87,6 +88,21 @@ export const interviewReportSchema = z
 
 export type InterviewReportData = z.infer<typeof interviewReportSchema>;
 
+/**
+ * 議題の個別レポートのスキーマ（D3 §5-1）
+ *
+ * 議題は賛否で答えられない問いでもよいので、賛否（stance）を出させない。
+ * プロンプトで「null にして」と頼むのではなく、null しか取れない型にする（守られなかったときに賛否が保存されないように）。
+ * 欄そのものは残す。クライアント（interviewChatResponseSchema）と report-extraction.ts は
+ * stance を必須（null 可）とする strict なスキーマで読むので、欄が無いと読み取りに失敗する。
+ */
+export const topicInterviewReportSchema = interviewReportSchema.extend({
+  stance: z.null().describe("議題では賛否を出さない。必ず null"),
+  scores: interviewReportSchema.shape.scores.describe(
+    "インタビューを「議題についての検討の参考資料」として評価したスコア"
+  ),
+});
+
 // クライアント表示用の型（scoresはユーザーには表示しない）
 export type InterviewReportViewData = Omit<InterviewReportData, "scores">;
 
@@ -128,6 +144,27 @@ export const interviewChatWithReportSchema = z.object({
 export type InterviewChatWithReport = z.infer<
   typeof interviewChatWithReportSchema
 >;
+
+/** 議題の summary フェーズ用スキーマ。レポートは賛否を持たない（topicInterviewReportSchema） */
+export const topicInterviewChatWithReportSchema =
+  interviewChatWithReportSchema.extend({
+    report: topicInterviewReportSchema
+      .optional()
+      .describe(
+        "インタビュー内容をまとめたレポート。next_stageがchatの場合は省略すること"
+      ),
+  });
+
+/** summary フェーズの LLM 出力に使うスキーマを、対象の種類で選ぶ */
+export function interviewChatWithReportSchemaFor(
+  kind: InterviewSubjectKind
+):
+  | typeof interviewChatWithReportSchema
+  | typeof topicInterviewChatWithReportSchema {
+  return kind === "topic"
+    ? topicInterviewChatWithReportSchema
+    : interviewChatWithReportSchema;
+}
 
 // クライアント側で使う統一スキーマ（両方のレスポンスを受け取れる）
 export const interviewChatResponseSchema = z.object({

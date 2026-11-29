@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PlazaTopicDetail } from "../types/plaza-topic";
-import { buildPlazaTopicMetadata } from "./build-plaza-topic-metadata";
+import {
+  buildPlazaTopicInterviewMetadata,
+  buildPlazaTopicMetadata,
+} from "./build-plaza-topic-metadata";
 
 const SITE_NAME = "デジ民議会";
 const OG_IMAGE_URL = "https://example.com/og.png";
@@ -92,5 +95,35 @@ describe("buildPlazaTopicMetadata", () => {
       description,
       images: [OG_IMAGE_URL],
     });
+  });
+});
+
+describe("buildPlazaTopicInterviewMetadata", () => {
+  it("タイトルに「AIインタビュー」と議題名を入れ、canonical はインタビューの説明ページ", () => {
+    const metadata = buildPlazaTopicInterviewMetadata(topic(), SITE);
+    const title =
+      "AIインタビュー - 冬の除雪について | AIインタビュー広場 | デジ民議会";
+
+    expect(metadata.title).toBe(title);
+    expect(metadata.alternates?.canonical).toBe(
+      "/plaza/00000000-0000-4000-8000-000000000001/interview"
+    );
+    expect(metadata.openGraph?.title).toBe(title);
+    expect(metadata.twitter?.title).toBe(title);
+  });
+
+  it("説明・共有用の画像は議題詳細と同じ（作成者を必ず入れる）", () => {
+    const detail = buildPlazaTopicMetadata(topic(), SITE);
+    const metadata = buildPlazaTopicInterviewMetadata(topic(), SITE);
+
+    expect(metadata.description).toBe(detail.description);
+    expect(metadata.description).toContain("札幌太郎（市民の会）");
+    expect(metadata.openGraph?.images).toEqual(detail.openGraph?.images);
+  });
+
+  it("議題が無ければ、議題詳細と同じ「見つかりません」", () => {
+    expect(buildPlazaTopicInterviewMetadata(null, SITE)).toEqual(
+      buildPlazaTopicMetadata(null, SITE)
+    );
   });
 });

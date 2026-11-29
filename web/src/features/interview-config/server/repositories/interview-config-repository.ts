@@ -34,6 +34,27 @@ export async function findLatestInterviewConfigByBillId(billId: string) {
 }
 
 /**
+ * 議題（AIインタビュー広場）のインタビュー設定を取得。無ければ null
+ *
+ * 議題の設定は1つだけ（P2b）。状態（status）は見ない（受付の可否は議題の状態で決まる。D2 §6-2）。
+ * キャッシュしない。
+ */
+export async function findInterviewConfigByTopicId(topicId: string) {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_configs")
+    .select("*")
+    .eq("interview_topic_id", topicId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch topic interview config: ${error.message}`);
+  }
+
+  return data;
+}
+
+/**
  * interview_config_idからインタビュー質問一覧を取得（question_order昇順）
  */
 export async function findInterviewQuestionsByConfigId(

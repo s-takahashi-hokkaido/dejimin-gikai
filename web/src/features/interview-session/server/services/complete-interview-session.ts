@@ -3,8 +3,10 @@ import "server-only";
 import type { InterviewReportData } from "../../shared/schemas";
 import type { InterviewReport } from "../../shared/types";
 import { extractReportFromMessage } from "../../shared/utils/report-extraction";
+import { reportStanceForSubject } from "../../shared/utils/report-stance-for-subject";
 import {
   findInterviewMessagesBySessionIdDesc,
+  findInterviewSessionSubjectState,
   updateInterviewSessionCompleted,
   upsertInterviewReport,
 } from "../repositories/interview-session-repository";
@@ -49,12 +51,19 @@ export async function completeInterviewSession({
     };
   });
 
+  // 議題（AIインタビュー広場）のレポートには賛否を残さない（D3 §5-1）
+  const subjectState = await findInterviewSessionSubjectState(sessionId);
+  const { stance } = reportStanceForSubject(
+    reportData,
+    subjectState?.interview_topic_id ? "topic" : "bill"
+  );
+
   // レポートを保存（UPSERT）
   // scoresはZodスキーマでバリデーション済み（totalは0-100の整数）
   const report = await upsertInterviewReport({
     interview_session_id: sessionId,
     summary: reportData.summary,
-    stance: reportData.stance,
+    stance,
     role: reportData.role,
     role_description: reportData.role_description,
     role_title: reportData.role_title,

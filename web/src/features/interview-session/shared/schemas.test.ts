@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import {
   interviewChatResponseSchema,
   interviewChatTextSchema,
   interviewChatWithReportSchema,
+  interviewChatWithReportSchemaFor,
   interviewReportSchema,
   interviewStageSchema,
+  topicInterviewChatWithReportSchema,
+  topicInterviewReportSchema,
 } from "./schemas";
 
 // テスト用の有効なscoresデータ
@@ -513,5 +517,69 @@ describe("interviewChatResponseSchema", () => {
       quick_replies: [],
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("議題の個別レポート（D3 §5-1）", () => {
+  const topicReport = { ...validReport, stance: null };
+
+  it("賛否が null のレポートを受け付ける", () => {
+    expect(topicInterviewReportSchema.parse(topicReport).stance).toBeNull();
+  });
+
+  it.each(["for", "against", "neutral"])("賛否 %s は受け付けない", (stance) => {
+    expect(
+      topicInterviewReportSchema.safeParse({ ...topicReport, stance }).success
+    ).toBe(false);
+  });
+
+  it("賛否の欄を省くことはできない（クライアントのスキーマと形をそろえる）", () => {
+    const { stance: _, ...withoutStance } = topicReport;
+    expect(topicInterviewReportSchema.safeParse(withoutStance).success).toBe(
+      false
+    );
+  });
+
+  it("議案のスキーマと同じく、余計な欄は受け付けない", () => {
+    expect(
+      topicInterviewReportSchema.safeParse({ ...topicReport, extra: 1 }).success
+    ).toBe(false);
+  });
+
+  it("LLM に渡す JSON スキーマでは、賛否は null しか取れない", () => {
+    const jsonSchema = z.toJSONSchema(topicInterviewReportSchema) as {
+      properties: { stance: { type?: string } };
+      required: string[];
+    };
+    expect(jsonSchema.properties.stance.type).toBe("null");
+    expect(jsonSchema.required).toContain("stance");
+  });
+
+  it("議題の summary 出力は、クライアントのスキーマ（変えていない）で読める", () => {
+    const output = topicInterviewChatWithReportSchema.parse({
+      text: "まとめです",
+      report: topicReport,
+      next_stage: "summary",
+    });
+    const parsed = interviewChatResponseSchema.parse(output);
+    expect(parsed.report?.stance).toBeNull();
+  });
+
+  it("議題の summary 出力でも、chat に戻るときはレポートを省ける", () => {
+    expect(
+      topicInterviewChatWithReportSchema.safeParse({
+        text: "続けましょう",
+        next_stage: "chat",
+      }).success
+    ).toBe(true);
+  });
+
+  it("対象の種類で summary のスキーマを選ぶ", () => {
+    expect(interviewChatWithReportSchemaFor("bill")).toBe(
+      interviewChatWithReportSchema
+    );
+    expect(interviewChatWithReportSchemaFor("topic")).toBe(
+      topicInterviewChatWithReportSchema
+    );
   });
 });

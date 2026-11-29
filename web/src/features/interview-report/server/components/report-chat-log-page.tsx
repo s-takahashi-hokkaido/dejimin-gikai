@@ -3,10 +3,11 @@ import "server-only";
 import { Bot, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getBillDetailLink } from "@/features/interview-config/shared/utils/interview-links";
+import { getSubjectDetailLink } from "@/features/interview-config/shared/utils/interview-links";
+import { PlazaTopicAuthorLine } from "@/features/plaza/client/components/plaza-topic-author-line";
 import { ReactionButtons } from "@/features/report-reaction/client/components/reaction-buttons";
 import { getReportReactions } from "@/features/report-reaction/server/loaders/get-report-reactions";
-import { BackToBillButton } from "../../shared/components/back-to-bill-button";
+import { BackToSubjectButton } from "../../shared/components/back-to-subject-button";
 import { BackToReportButton } from "../../shared/components/back-to-report-button";
 import { IntervieweeInfo } from "../../shared/components/interviewee-info";
 import { OpinionsList } from "../../shared/components/opinions-list";
@@ -27,11 +28,12 @@ export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
     notFound();
   }
 
-  const { report, messages, bill } = data;
-  const billName = bill.bill_content?.title || bill.name;
+  const { report, messages, subject } = data;
+  const isTopic = subject.ref.kind === "topic";
   const characterCount = countCharacters(messages);
   const opinions = parseOpinions(report.opinions);
-  const reactionData = await getReportReactions(reportId);
+  // 議題のレポートは本人だけが開ける（P10 まで）。共感のボタンは公開したレポートのためのものなので出さない
+  const reactionData = isTopic ? null : await getReportReactions(reportId);
 
   return (
     <div className="min-h-dvh bg-mirai-surface">
@@ -43,13 +45,16 @@ export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
             インタビューレポート
           </h1>
 
-          {/* Bill Name */}
+          {/* Bill Name / Topic */}
           <Link
-            href={getBillDetailLink(report.bill_id)}
+            href={getSubjectDetailLink(subject.ref)}
             className="text-sm text-black underline mt-2"
           >
-            {billName}
+            {subject.title}
           </Link>
+          {subject.author && (
+            <PlazaTopicAuthorLine author={subject.author} className="mt-2" />
+          )}
 
           {/* Stance and Meta Info */}
           <div className="mt-8">
@@ -90,12 +95,12 @@ export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
           {/* Back to Report / Bill Buttons */}
           <div className="flex flex-col gap-3">
             <BackToReportButton reportId={reportId} />
-            <BackToBillButton billId={report.bill_id} />
+            <BackToSubjectButton subject={subject.ref} />
           </div>
 
           {/* Breadcrumb Navigation */}
           <ReportBreadcrumb
-            billId={report.bill_id}
+            subject={subject.ref}
             reportId={reportId}
             additionalItems={[{ label: "すべての会話ログ" }]}
           />
@@ -103,7 +108,9 @@ export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
       </div>
 
       {/* Reaction Buttons - Fixed at bottom */}
-      <ReactionButtons reportId={reportId} initialData={reactionData} />
+      {reactionData && (
+        <ReactionButtons reportId={reportId} initialData={reactionData} />
+      )}
     </div>
   );
 }

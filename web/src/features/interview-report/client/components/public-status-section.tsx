@@ -9,11 +9,14 @@ import { MakePublicModal } from "./make-public-modal";
 interface PublicStatusSectionProps {
   sessionId: string;
   initialIsPublic: boolean;
+  /** 公開状態の下に添える説明（議題では、公開が受付終了後になることを示す） */
+  note?: string;
 }
 
 export function PublicStatusSection({
   sessionId,
   initialIsPublic,
+  note,
 }: PublicStatusSectionProps) {
   const [isPublic, setIsPublic] = useState(initialIsPublic);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -56,6 +59,9 @@ export function PublicStatusSection({
         >
           {isPublic ? "非公開に変更する" : "公開に変更する"}
         </Button>
+        {note && (
+          <p className="text-xs text-mirai-text-muted text-center">{note}</p>
+        )}
       </div>
 
       {isPublic ? (

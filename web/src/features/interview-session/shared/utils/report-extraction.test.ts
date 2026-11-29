@@ -32,6 +32,18 @@ describe("extractReportFromMessage", () => {
     expect(result?.scores.total).toBe(75);
   });
 
+  // 議題の個別レポートは賛否を null で出力する（D3 §5-1）。読み取り側のスキーマは変えずに読める
+  it("賛否が null の議題のレポートも抽出する", () => {
+    const topicReport = {
+      ...validReport,
+      report: { ...validReport.report, stance: null },
+    };
+    const result = extractReportFromMessage(JSON.stringify(topicReport));
+    expect(result).not.toBeNull();
+    expect(result?.stance).toBeNull();
+    expect(result?.summary).toBe("テスト要約");
+  });
+
   it("JSONでない文字列はnullを返す", () => {
     const result = extractReportFromMessage("普通のテキスト");
     expect(result).toBeNull();

@@ -3,6 +3,7 @@ import "server-only";
 import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import type { LanguageModel } from "ai";
 import { getChatSupabaseUser } from "@/features/chat/server/utils/supabase-server";
+import { assertConfigAcceptsResponses } from "@/features/interview-session/server/services/assert-interview-accepts-responses";
 import { generateInitialQuestion } from "@/features/interview-session/server/services/generate-initial-question";
 import type { InterviewMessage, InterviewSession } from "../../shared/types";
 import {
@@ -43,6 +44,9 @@ export async function initializeInterviewChat(
       `Failed to get user: ${getUserError?.message || "User not found"}`
     );
   }
+
+  // 議題はオープン中だけ回答を受け付ける（P7）。途中のセッションの再開も、クローズ後はさせない
+  await assertConfigAcceptsResponses(interviewConfigId);
 
   // セッション取得または作成
   let session = await findActiveInterviewSession(interviewConfigId, user.id);
