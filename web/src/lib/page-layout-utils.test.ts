@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   extractBillIdFromPath,
+  extractInterviewSubjectFromPath,
   isInterviewPage,
   isInterviewSection,
   isMainPage,
@@ -92,5 +93,54 @@ describe("extractBillIdFromPath", () => {
 
   it("returns null for the top page", () => {
     expect(extractBillIdFromPath("/")).toBeNull();
+  });
+});
+
+describe("AIインタビュー広場の議題のインタビュー", () => {
+  it("議題のチャットの画面はインタビューのページ", () => {
+    expect(isInterviewPage("/plaza/topic-1/interview/chat")).toBe(true);
+  });
+
+  it("議題の説明ページ（LP）はインタビューのページではない", () => {
+    expect(isInterviewPage("/plaza/topic-1/interview")).toBe(false);
+  });
+
+  it("議題の説明ページとチャットの画面はインタビューセクション", () => {
+    expect(isInterviewSection("/plaza/topic-1/interview")).toBe(true);
+    expect(isInterviewSection("/plaza/topic-1/interview/chat")).toBe(true);
+  });
+
+  it("広場トップと議題詳細はインタビューセクションではない", () => {
+    expect(isInterviewSection("/plaza")).toBe(false);
+    expect(isInterviewSection("/plaza/topic-1")).toBe(false);
+  });
+});
+
+describe("extractInterviewSubjectFromPath", () => {
+  it("議案のインタビューの URL から議案を読む", () => {
+    expect(
+      extractInterviewSubjectFromPath("/bills/abc-123/interview/chat")
+    ).toEqual({ kind: "bill", id: "abc-123" });
+  });
+
+  it("議案のプレビューの URL からも議案を読む", () => {
+    expect(
+      extractInterviewSubjectFromPath("/preview/bills/abc-123/interview/chat")
+    ).toEqual({ kind: "bill", id: "abc-123" });
+  });
+
+  it("議題のインタビューの URL から議題を読む", () => {
+    expect(
+      extractInterviewSubjectFromPath("/plaza/topic-1/interview/chat")
+    ).toEqual({ kind: "topic", id: "topic-1" });
+    expect(extractInterviewSubjectFromPath("/plaza/topic-1/interview")).toEqual(
+      { kind: "topic", id: "topic-1" }
+    );
+  });
+
+  it("インタビューのページでなければ null", () => {
+    expect(extractInterviewSubjectFromPath("/plaza")).toBeNull();
+    expect(extractInterviewSubjectFromPath("/plaza/topic-1")).toBeNull();
+    expect(extractInterviewSubjectFromPath("/")).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { neutralizeTopicBodyTags } from "@dejimin-gikai/shared/interview-subject";
 import { isTopicResponsesInsufficient } from "@dejimin-gikai/shared/topic-report";
 import type { AnalysisSubject, FlatOpinion } from "../types";
 import { formatOpinionStance } from "./format-opinion-stance";
@@ -23,12 +24,9 @@ type TopicSummaryInput = {
 /**
  * 本文の中の <topic_body> / </topic_body> を無害化する
  *
- * 本文に閉じタグを書くと囲みの外に出られ、その後ろが AI への指示として読まれてしまう（D3 §2-3 の注意書きが効かなくなる）。
- * 山括弧を全角にして、タグとして読めないようにする。ほかの Markdown はそのまま渡す。
+ * web の議題のインタビューでも使うので、実体は `@dejimin-gikai/shared/interview-subject` に置いている
  */
-export function neutralizeTopicBodyTags(bodyMd: string): string {
-  return bodyMd.replace(/<\s*(\/?)\s*(topic_body)\s*>/gi, "＜$1$2＞");
-}
+export { neutralizeTopicBodyTags };
 
 /** 議題の問いと本文（step1・step5。D3 §2-1・§2-3） */
 function topicSection(subject: AnalysisSubject): string {

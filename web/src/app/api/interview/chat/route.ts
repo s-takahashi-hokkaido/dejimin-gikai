@@ -3,6 +3,7 @@ import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
 import {
   DAILY_COST_LIMIT_MESSAGE,
   GENERIC_ERROR_MESSAGE,
+  INTERVIEW_NOT_ACCEPTING_MESSAGE,
 } from "@/features/chat/shared/utils/user-facing-error-message";
 import { handleInterviewChatRequest } from "@/features/interview-session/server/services/handle-interview-chat-request";
 import { resolveRequestSubject } from "@/features/interview-session/shared/utils/interview-subject-request";
@@ -53,6 +54,17 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("Interview chat request error:", error);
+
+    // 議題の受付が終わっている（画面を開いたままクローズ・取り下げされた場合を含む）
+    if (
+      error instanceof ChatError &&
+      error.code === ChatErrorCode.INTERVIEW_NOT_ACCEPTING
+    ) {
+      return new Response(INTERVIEW_NOT_ACCEPTING_MESSAGE, {
+        status: 409,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    }
 
     // レートリミットエラー
     if (

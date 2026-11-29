@@ -343,8 +343,9 @@ describe("handleInterviewChatRequest 統合テスト", () => {
     });
   });
 
-  describe("議題（P7 まで受け付けない）", () => {
-    it("議題を指定すると設定が引けず、メッセージを保存しない", async () => {
+  // 議題の流れ（オープン中・クローズ済み・取り下げ済み）は topic-interview.integration.test.ts
+  describe("議題", () => {
+    it("無い議題を指定すると受け付けず、メッセージを保存しない", async () => {
       const mockModel = createStreamMock([validChatResponse]);
       const topicId = "00000000-0000-0000-0000-000000000000";
 
@@ -359,7 +360,7 @@ describe("handleInterviewChatRequest 統合テスト", () => {
             getMessages: async () => [],
           },
         })
-      ).rejects.toThrow("Interview config not found");
+      ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
 
       const messages = await findInterviewMessagesBySessionId(sessionId);
       expect(messages).toHaveLength(0);

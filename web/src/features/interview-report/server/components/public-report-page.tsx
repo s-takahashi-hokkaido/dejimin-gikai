@@ -60,7 +60,7 @@ export async function PublicReportPage({ reportId }: PublicReportPageProps) {
       <div className="px-4 py-8">
         <ReportContent
           reportId={reportId}
-          billId={data.bill_id}
+          subject={{ kind: "bill", id: data.bill_id }}
           summary={data.summary}
           stance={data.stance}
           role={data.role}

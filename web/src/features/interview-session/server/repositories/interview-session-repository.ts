@@ -7,6 +7,7 @@ import type {
   InterviewReportInsert,
   InterviewSession,
 } from "../../shared/types";
+import type { InterviewConfigSubjectState } from "../../shared/utils/interview-accepts-responses";
 
 // ========================================
 // Interview Sessions
@@ -64,6 +65,56 @@ export async function findInterviewSessionWithConfigById(sessionId: string) {
   }
 
   return data;
+}
+
+/**
+ * インタビュー設定の対象と、対象が議題ならその状態を取得（回答を受け付けるかの判定用）
+ *
+ * キャッシュしない（クローズの直後に古い状態で受け付けないように）。設定が無ければ null
+ */
+export async function findInterviewConfigSubjectState(
+  interviewConfigId: string
+): Promise<InterviewConfigSubjectState | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_configs")
+    .select("interview_topic_id, interview_topics(status, withdrawn_at)")
+    .eq("id", interviewConfigId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch interview config subject state: ${error.message}`
+    );
+  }
+
+  return data;
+}
+
+/**
+ * セッションのインタビュー設定の対象と、対象が議題ならその状態を取得（回答を受け付けるかの判定用）
+ *
+ * キャッシュしない。セッションが無ければ null
+ */
+export async function findInterviewSessionSubjectState(
+  sessionId: string
+): Promise<InterviewConfigSubjectState | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_sessions")
+    .select(
+      "interview_configs(interview_topic_id, interview_topics(status, withdrawn_at))"
+    )
+    .eq("id", sessionId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch interview session subject state: ${error.message}`
+    );
+  }
+
+  return data?.interview_configs ?? null;
 }
 
 /**

@@ -104,3 +104,28 @@ describe("buildInitialQuestionPrompt", () => {
     }
   });
 });
+
+describe("buildInitialQuestionPrompt（議題）", () => {
+  it("議題では、作成者が投げかけた問いを見出しにする", () => {
+    const result = buildInitialQuestionPrompt({
+      systemPrompt: "SYS",
+      heading: "子育てで困っていることは何ですか？",
+      firstQuestionId: "q1",
+      subjectKind: "topic",
+    });
+    expect(result).toContain(
+      "「子育てで困っていることは何ですか？」についてのインタビューであることを明確に伝えた上で"
+    );
+  });
+
+  it("議題で見出しが引けなかったときは「この議題」と言う", () => {
+    const result = buildInitialQuestionPrompt({
+      systemPrompt: "SYS",
+      heading: null,
+      firstQuestionId: undefined,
+      subjectKind: "topic",
+    });
+    expect(result).toContain("「この議題」についてのインタビュー");
+    expect(result).not.toContain("この議案");
+  });
+});

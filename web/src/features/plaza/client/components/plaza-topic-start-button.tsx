@@ -6,7 +6,7 @@ import { getSubjectInterviewLPLink } from "@/features/interview-config/shared/ut
 /**
  * 議題のインタビューの開始ボタン
  *
- * 遷移先はインタビューの入口（`/plaza/[topicId]/interview`。P7 で作る）。
+ * 遷移先はインタビューの説明ページ（`/plaza/[topicId]/interview`）。
  * 見た目は議案のインタビューの案内（InterviewLandingSection）の開始ボタンにそろえる。
  * 受付中かどうかは呼び出し側で確かめる（クローズ済みの議題では出さない）。
  */

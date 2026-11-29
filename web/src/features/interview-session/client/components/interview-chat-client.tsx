@@ -12,6 +12,7 @@ import { getSubjectDetailLink } from "@/features/interview-config/shared/utils/i
 import { useInterviewChat } from "../hooks/use-interview-chat";
 import { useInterviewRating } from "../hooks/use-interview-rating";
 import { useInterviewTimer } from "../hooks/use-interview-timer";
+import { reportStanceForSubject } from "../../shared/utils/report-stance-for-subject";
 import { calcInterviewProgress } from "../utils/calc-interview-progress";
 import { InterviewChatInput } from "./interview-chat-input";
 import { InterviewErrorDisplay } from "./interview-error-display";
@@ -194,7 +195,8 @@ export function InterviewChatClient({
             {messages.length === 0 && !object && (
               <div className="flex flex-col gap-4">
                 <p className="text-sm font-bold leading-[1.8] text-mirai-text">
-                  議案についてのAIインタビューを開始します。
+                  {subject.kind === "topic" ? "議題" : "議案"}
+                  についてのAIインタビューを開始します。
                 </p>
                 <p className="text-sm text-gray-600">
                   あなたの意見や経験をお聞かせください。
@@ -212,7 +214,10 @@ export function InterviewChatClient({
                   parts: [{ type: "text" as const, text: message.content }],
                 }}
                 isStreaming={false}
-                report={message.report}
+                report={
+                  message.report &&
+                  reportStanceForSubject(message.report, subject.kind)
+                }
               />
             ))}
 
@@ -226,7 +231,10 @@ export function InterviewChatClient({
                   parts: [{ type: "text" as const, text: object.text ?? "" }],
                 }}
                 isStreaming={isLoading}
-                report={streamingReportData}
+                report={
+                  streamingReportData &&
+                  reportStanceForSubject(streamingReportData, subject.kind)
+                }
               />
             )}
 

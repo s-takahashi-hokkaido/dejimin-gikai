@@ -3,6 +3,7 @@ import "server-only";
 import type { InterviewSubject } from "@dejimin-gikai/shared/interview-subject";
 import type { getInterviewConfig } from "@/features/interview-config/server/loaders/get-interview-config";
 import type { getInterviewQuestions } from "@/features/interview-config/server/loaders/get-interview-questions";
+import { resolveInterviewMode } from "../../shared/utils/resolve-interview-mode";
 import { bulkModeLogic } from "./interview-logic/bulk-mode";
 import { loopModeLogic } from "./interview-logic/loop-mode";
 
@@ -33,8 +34,11 @@ export function buildInterviewSystemPrompt({
   askedQuestionIds: Set<string>;
   remainingMinutes?: number | null;
 }): string {
-  // DBの設定からモードを取得
-  const mode = interviewConfig?.mode ?? "loop";
+  // DBの設定からモードを取得（議題は loop に固定。D3 §4-1）
+  const mode = resolveInterviewMode(
+    subject?.ref.kind ?? null,
+    interviewConfig?.mode
+  );
   const logic = modeLogicMap[mode] ?? bulkModeLogic;
 
   return logic.buildSystemPrompt({

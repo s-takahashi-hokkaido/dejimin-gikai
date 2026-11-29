@@ -10,6 +10,7 @@ import { PreviewSection } from "../../../_components/preview-section";
 
 export default function PublicConsentModalPreview() {
   const [openConsent, setOpenConsent] = useState(false);
+  const [openTopicConsent, setOpenTopicConsent] = useState(false);
   const [openMakePublic, setOpenMakePublic] = useState(false);
   const [openMakePrivate, setOpenMakePrivate] = useState(false);
 
@@ -30,6 +31,18 @@ export default function PublicConsentModalPreview() {
             onOpenChange={setOpenConsent}
             onSubmit={() => setOpenConsent(false)}
             isSubmitting={false}
+          />
+        </PreviewSection>
+        <PreviewSection label="議題（AIインタビュー広場）">
+          <Button onClick={() => setOpenTopicConsent(true)}>
+            モーダルを開く
+          </Button>
+          <InterviewPublicConsentModal
+            open={openTopicConsent}
+            onOpenChange={setOpenTopicConsent}
+            onSubmit={() => setOpenTopicConsent(false)}
+            isSubmitting={false}
+            subjectKind="topic"
           />
         </PreviewSection>
       </ComponentShowcase>

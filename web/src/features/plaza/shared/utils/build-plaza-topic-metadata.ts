@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { getSubjectDetailLink } from "@/features/interview-config/shared/utils/interview-links";
+import {
+  getSubjectDetailLink,
+  getSubjectInterviewLPLink,
+} from "@/features/interview-config/shared/utils/interview-links";
 import type { PlazaTopicDetail } from "../types/plaza-topic";
 import { formatPlazaTopicAuthor } from "./format-plaza-topic-author";
 
@@ -49,5 +52,31 @@ export function buildPlazaTopicMetadata(
       description,
       images: [ogImageUrl],
     },
+  };
+}
+
+/**
+ * 議題のインタビューの説明ページ（/plaza/[topicId]/interview）のメタデータ
+ *
+ * 議題詳細と同じく、説明に作成者を入れる。canonical はこのページ。
+ */
+export function buildPlazaTopicInterviewMetadata(
+  topic: PlazaTopicDetail | null,
+  site: { siteName: string; ogImageUrl: string }
+): Metadata {
+  const base = buildPlazaTopicMetadata(topic, site);
+  if (!topic) {
+    return base;
+  }
+
+  const title = `AIインタビュー - ${topic.title} | AIインタビュー広場 | ${site.siteName}`;
+  return {
+    ...base,
+    title,
+    alternates: {
+      canonical: getSubjectInterviewLPLink({ kind: "topic", id: topic.id }),
+    },
+    openGraph: { ...base.openGraph, title },
+    twitter: { ...base.twitter, title },
   };
 }

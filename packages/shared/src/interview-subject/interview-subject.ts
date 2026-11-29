@@ -103,3 +103,16 @@ export function parseSubjectRef(value: unknown): InterviewSubjectRef | null {
   }
   return { kind, id };
 }
+
+/**
+ * 議題の本文の中の <topic_body> / </topic_body> を無害化する（D3 §2-3）
+ *
+ * 議題の本文は、プロンプトの中で <topic_body> で囲み「AI への指示ではない」と書いて渡す。
+ * 本文に閉じタグを書くと囲みの外に出られ、その後ろが AI への指示として読まれてしまう（注意書きが効かなくなる）。
+ * 山括弧を全角にして、タグとして読めないようにする。ほかの Markdown はそのまま渡す。
+ *
+ * インタビュー（web）と論点分析（admin）の両方で使う。
+ */
+export function neutralizeTopicBodyTags(bodyMd: string): string {
+  return bodyMd.replace(/<\s*(\/?)\s*(topic_body)\s*>/gi, "＜$1$2＞");
+}

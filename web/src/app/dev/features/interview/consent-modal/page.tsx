@@ -8,6 +8,7 @@ import { PreviewSection } from "../../../_components/preview-section";
 
 export default function ConsentModalPreview() {
   const [openDefault, setOpenDefault] = useState(false);
+  const [openTopic, setOpenTopic] = useState(false);
 
   return (
     <>
@@ -24,7 +25,15 @@ export default function ConsentModalPreview() {
           <InterviewConsentModal
             open={openDefault}
             onOpenChange={setOpenDefault}
-            billId="mock-bill-001"
+            subject={{ kind: "bill", id: "mock-bill-001" }}
+          />
+        </PreviewSection>
+        <PreviewSection label="議題（AIインタビュー広場）">
+          <Button onClick={() => setOpenTopic(true)}>モーダルを開く</Button>
+          <InterviewConsentModal
+            open={openTopic}
+            onOpenChange={setOpenTopic}
+            subject={{ kind: "topic", id: "mock-topic-001" }}
           />
         </PreviewSection>
       </ComponentShowcase>

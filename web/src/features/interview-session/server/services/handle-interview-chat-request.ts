@@ -26,7 +26,7 @@ import { getInterviewSession } from "@/features/interview-session/server/loaders
 import { getInterviewSubject } from "@/features/interview-session/server/loaders/get-interview-subject";
 import {
   interviewChatTextSchema,
-  interviewChatWithReportSchema,
+  interviewChatWithReportSchemaFor,
 } from "@/features/interview-session/shared/schemas";
 import type {
   InterviewChatRequestParams,
@@ -42,6 +42,7 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { subjectUsageMetadata } from "../../shared/utils/interview-subject-request";
 import { mergeMessagesWithIds } from "../../shared/utils/merge-messages-with-ids";
+import { resolveInterviewMode } from "../../shared/utils/resolve-interview-mode";
 import {
   buildInterviewSystemPrompt,
   buildSummarySystemPrompt,
@@ -97,6 +98,12 @@ export async function handleInterviewChatRequest({
     getSubjectFn(subject),
   ]);
 
+  // 議題はオープン中だけ受け付ける（画面を開いたままクローズされた場合を含む。P7）。
+  // 設定と中身は別々に読むので、どちらかでクローズが見えたら受け付けない
+  if (subject.kind === "topic" && (!interviewConfig || !interviewSubject)) {
+    throw new ChatError(ChatErrorCode.INTERVIEW_NOT_ACCEPTING);
+  }
+
   if (!interviewConfig) {
     throw new Error("Interview config not found");
   }
@@ -130,8 +137,8 @@ export async function handleInterviewChatRequest({
   // 事前定義質問を取得
   const questions = await getInterviewQuestions(interviewConfig.id);
 
-  // モードに応じたロジックを取得（DBの設定を使用）
-  const mode = interviewConfig.mode;
+  // モードに応じたロジックを取得（DBの設定を使用。議題は loop に固定。D3 §4-1）
+  const mode = resolveInterviewMode(subject.kind, interviewConfig.mode);
   const logic = modeLogicMap[mode] ?? bulkModeLogic;
 
   // DBから最新を含む全メッセージを取得（テスト時はdeps経由で認証をバイパス）
@@ -312,9 +319,12 @@ async function generateStreamingResponse({
     let textStream: ReadableStream<string>;
 
     if (isSummaryPhase) {
+      // 議題のレポートは賛否を持たない（stance は null しか取れない。D3 §5-1）
       const result = streamText({
         ...streamParams,
-        output: Output.object({ schema: interviewChatWithReportSchema }),
+        output: Output.object({
+          schema: interviewChatWithReportSchemaFor(subject.kind),
+        }),
       });
       textStream = result.textStream;
     } else {

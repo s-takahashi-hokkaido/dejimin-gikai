@@ -11,8 +11,13 @@ import {
   getBillDetailLink,
   getInterviewDisclosureLink,
 } from "@/features/interview-config/shared/utils/interview-links";
-import { formatEstimatedDuration } from "@/features/interview-config/shared/utils/format-estimated-duration";
 import { InterviewActionButtons } from "./interview-action-buttons";
+import {
+  type InterviewFeature,
+  InterviewDurationSection,
+  InterviewFeatureList,
+  InterviewThemesSection,
+} from "./interview-lp-sections";
 
 interface InterviewLPPageProps {
   bill: BillWithContent;
@@ -21,11 +26,7 @@ interface InterviewLPPageProps {
   previewToken?: string;
 }
 
-const FEATURES: {
-  iconSrc: string;
-  iconSize: { w: number; h: number };
-  text: string;
-}[] = [
+const FEATURES: InterviewFeature[] = [
   {
     iconSrc: "/icons/interview-ear.svg",
     iconSize: { w: 21, h: 29 },
@@ -95,27 +96,11 @@ function _InterviewLPHero({
         {sessionInfo && <InterviewStatusBadge status={sessionInfo.status} />}
       </div>
 
-      <div className="flex flex-col gap-4 w-full max-w-[334px] pl-4">
-        {FEATURES.map((feature) => (
-          <div key={feature.text} className="flex items-center gap-4">
-            <div className="flex-shrink-0 w-[54px] h-[54px] bg-white rounded-[30px] flex items-center justify-center">
-              <Image
-                src={feature.iconSrc}
-                alt=""
-                width={feature.iconSize.w}
-                height={feature.iconSize.h}
-              />
-            </div>
-            <span className="text-[15px] font-medium text-black leading-[1.73] whitespace-pre-line">
-              {feature.text}
-            </span>
-          </div>
-        ))}
-      </div>
+      <InterviewFeatureList features={FEATURES} />
 
       <div className="w-full max-w-[370px] mt-2 flex flex-col gap-3">
         <InterviewActionButtons
-          billId={billId}
+          subject={{ kind: "bill", id: billId }}
           sessionInfo={sessionInfo}
           previewToken={previewToken}
         />
@@ -163,65 +148,6 @@ function _InterviewOverviewSection({
             <ArrowRight className="size-4" />
           </Link>
         </Button>
-      </div>
-    </div>
-  );
-}
-
-function _InterviewDurationSection({
-  estimatedDuration,
-}: {
-  estimatedDuration: number | null;
-}) {
-  const durationText = formatEstimatedDuration(estimatedDuration);
-
-  if (!durationText) {
-    return null;
-  }
-
-  return (
-    <div className="w-full max-w-[370px] mx-auto bg-white rounded-2xl p-6 space-y-2">
-      <h2 className="text-[22px] font-bold text-black leading-[1.64]">
-        予定時間
-      </h2>
-      <p className="text-[22px] font-bold text-primary-accent leading-[1.64]">
-        {durationText}
-      </p>
-    </div>
-  );
-}
-
-function _InterviewThemesSection({
-  themes,
-}: {
-  themes: string[] | null | undefined;
-}) {
-  if (!themes || themes.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="w-full max-w-[370px] mx-auto bg-white rounded-2xl p-6 space-y-4">
-      <h2 className="text-[22px] font-bold text-black leading-[1.64]">
-        質問テーマ
-      </h2>
-      <div className="flex flex-col gap-3">
-        {themes.map((theme) => (
-          <div key={theme} className="flex gap-2">
-            <div className="flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center">
-              <Image
-                src="/icons/check-icon.svg"
-                alt=""
-                width={24}
-                height={24}
-                className="object-contain mt-2"
-              />
-            </div>
-            <span className="text-[15px] font-normal text-black leading-[1.87]">
-              {theme}
-            </span>
-          </div>
-        ))}
       </div>
     </div>
   );
@@ -281,7 +207,7 @@ function _InterviewFooterActions({
   return (
     <div className="flex flex-col w-full max-w-[370px] mx-auto space-y-4">
       <InterviewActionButtons
-        billId={billId}
+        subject={{ kind: "bill", id: billId }}
         sessionInfo={sessionInfo}
         previewToken={previewToken}
       />
@@ -316,10 +242,10 @@ export function InterviewLPPage({
           billName={bill.bill_content?.title ?? bill.name}
           previewToken={previewToken}
         />
-        <_InterviewDurationSection
+        <InterviewDurationSection
           estimatedDuration={interviewConfig.estimated_duration}
         />
-        <_InterviewThemesSection themes={interviewConfig.themes} />
+        <InterviewThemesSection themes={interviewConfig.themes} />
         <_InterviewNoticeSection />
         <_InterviewDisclosureLink
           billId={bill.id}

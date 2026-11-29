@@ -92,6 +92,7 @@ export function InterviewSummaryInput({
         onOpenChange={setIsModalOpen}
         onSubmit={handleSubmit}
         isSubmitting={isCompleting}
+        subjectKind={subject.kind}
       />
     </>
   );

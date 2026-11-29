@@ -44,14 +44,19 @@ export const getPublicReportById = cache(
     const session = report.interview_sessions as {
       started_at: string;
       completed_at: string | null;
-      interview_configs: { bill_id: string } | null;
+      interview_configs: { bill_id: string | null } | null;
     } | null;
 
     if (!session?.interview_configs) {
       return null;
     }
 
+    // 議題（AIインタビュー広場）のレポートは、まだ公開ページに出さない（bill_id が null）。
+    // 公開はクローズ後に限る（K6）ので、クローズを確かめて出す処理は P10 で作る
     const billId = session.interview_configs.bill_id;
+    if (billId === null) {
+      return null;
+    }
 
     const [bill, messages] = await Promise.all([
       findBillWithContentById(billId),

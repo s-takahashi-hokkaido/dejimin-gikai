@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../packages/supabase/types/supabase.types";
 
@@ -34,6 +35,17 @@ export async function getAuthenticatedClient(email: string, password: string) {
 }
 
 // ── テストユーザー管理 ──
+/**
+ * テスト用アカウントのメールアドレス
+ *
+ * CI は web と admin の結合テストを並行して流し、同じローカルの Supabase にアカウントを作る。
+ * 時刻（ミリ秒）だけで作ると、同じミリ秒に作った2つが同じアドレスになり、
+ * 後から作った方が「Database error creating new user」で失敗する。UUID を足して重ならないようにする。
+ */
+function uniqueTestEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${randomUUID()}@example.com`;
+}
+
 export type TestUser = {
   id: string;
   email: string;
@@ -42,7 +54,7 @@ export type TestUser = {
 
 /** admin 権限を持つテストユーザーを作成（利用資格の正は admin_profiles） */
 export async function createTestAdminUser(
-  email = `test-admin-${Date.now()}@example.com`,
+  email = uniqueTestEmail("test-admin"),
   password = "test-password-123"
 ): Promise<TestUser> {
   return createTestAccount({ role: "admin", email, password });
@@ -52,7 +64,7 @@ export async function createTestAdminUser(
 export async function createTestAccount({
   role,
   factionId = null,
-  email = `test-${role}-${Date.now()}@example.com`,
+  email = uniqueTestEmail(`test-${role}`),
   password = "test-password-123",
   displayName = email,
 }: {
@@ -78,7 +90,7 @@ export async function createTestAccount({
 
 /** 一般テストユーザーを作成 */
 export async function createTestUser(
-  email = `test-user-${Date.now()}@example.com`,
+  email = uniqueTestEmail("test-user"),
   password = "test-password-123"
 ): Promise<TestUser> {
   const { data, error } = await adminClient.auth.admin.createUser({
@@ -444,4 +456,66 @@ export async function cleanupTestInterviewTopic(
       .in("interview_config_id", configIds);
   }
   await adminClient.from("interview_topics").delete().eq("id", topicId);
+}
+
+/**
+ * テスト用に、議題とそのインタビュー設定（質問1つ）を作る（AIインタビュー広場 P7）
+ *
+ * 設定は admin の議題の設定と同じ形（モード loop・モデル既定・ナレッジソースなし。D3 §3-1）。
+ * 作成者は null（作成者のアカウントを作らずに、オープン中の議題を何件でも作れるようにする）。
+ * 後片付けは cleanupTestInterviewTopic（セッションごと消す）。
+ */
+export async function createTestTopicInterviewData(
+  topicOverrides: Partial<InterviewTopicInsert> = openTopicColumns()
+) {
+  const topic = await createTestInterviewTopic(null, {
+    title: `テスト議題の問い ${Date.now()}`,
+    body_md: "## 背景\n\nテスト議題の本文",
+    ...topicOverrides,
+  });
+
+  const { data: config, error: configError } = await adminClient
+    .from("interview_configs")
+    .insert({
+      interview_topic_id: topic.id,
+      name: "議題のインタビュー設定",
+      mode: "loop",
+      themes: ["テストのテーマ"],
+      estimated_duration: 10,
+    })
+    .select()
+    .single();
+  if (configError || !config)
+    throw new Error(
+      `議題の interview_config 作成失敗: ${configError?.message}`
+    );
+
+  const { data: question, error: questionError } = await adminClient
+    .from("interview_questions")
+    .insert({
+      interview_config_id: config.id,
+      question: "このことで困った経験はありますか？",
+      question_order: 1,
+    })
+    .select()
+    .single();
+  if (questionError || !question)
+    throw new Error(
+      `議題の interview_question 作成失敗: ${questionError?.message}`
+    );
+
+  return { topic, config, question };
+}
+
+/** テスト用に、オープン中の議題をクローズする（画面を開いたままクローズされた場合を作る） */
+export async function closeTestInterviewTopic(topicId: string): Promise<void> {
+  const { error } = await adminClient
+    .from("interview_topics")
+    .update({
+      status: "closed",
+      closed_at: new Date().toISOString(),
+      closed_reason: "manual",
+    })
+    .eq("id", topicId);
+  if (error) throw new Error(`interview_topic クローズ失敗: ${error.message}`);
 }
