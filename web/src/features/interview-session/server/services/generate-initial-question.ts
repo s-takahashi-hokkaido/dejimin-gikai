@@ -13,6 +13,7 @@ import {
 import { interviewChatTextSchema } from "../../shared/schemas";
 import type { InterviewMessage } from "../../shared/types";
 import { buildInitialQuestionPrompt } from "../../shared/utils/build-initial-question-prompt";
+import type { PlazaFlagOptions } from "../../shared/utils/interview-accepts-responses";
 import { subjectUsageMetadata } from "../../shared/utils/interview-subject-request";
 import { overrideInitialTopicTitle } from "../../shared/utils/override-initial-topic-title";
 import { getInterviewSubjectWithHeading } from "../loaders/get-interview-subject";
@@ -32,7 +33,7 @@ type GenerateInitialQuestionParams = {
 /** テスト時にモック注入するための外部依存 */
 export type GenerateQuestionDeps = {
   model?: LanguageModel;
-};
+} & PlazaFlagOptions;
 
 /**
  * インタビューの最初の質問を生成して保存
@@ -53,8 +54,8 @@ export async function generateInitialQuestion({
     // インタビュー設定と対象の情報を取得
     // どちらもサーバーサイドでの生成処理のため、常にAdmin用（非公開制限なし）を使用する
     const [interviewConfig, subjectWithHeading, questions] = await Promise.all([
-      getInterviewConfigForSubject(subject),
-      getInterviewSubjectWithHeading(subject),
+      getInterviewConfigForSubject(subject, deps),
+      getInterviewSubjectWithHeading(subject, deps),
       getInterviewQuestions(interviewConfigId),
     ]);
 

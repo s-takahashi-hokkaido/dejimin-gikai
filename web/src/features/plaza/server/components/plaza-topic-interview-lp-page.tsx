@@ -72,11 +72,14 @@ export async function PlazaTopicInterviewLPPage({
         <InterviewThemesSection themes={config.themes} />
         <Notices />
         <div className="flex flex-col w-full max-w-[370px] mx-auto space-y-4">
-          <Actions
-            subject={subject}
-            sessionInfo={sessionInfo}
-            accepting={accepting}
-          />
+          {/* 受付終了の案内は見出しの下に1回だけ出す。下には戻るボタンだけを置く */}
+          {accepting && (
+            <Actions
+              subject={subject}
+              sessionInfo={sessionInfo}
+              accepting={accepting}
+            />
+          )}
           <Button asChild variant="outline" className="w-full">
             <Link href={getSubjectDetailLink(subject)}>
               <Undo2 className="size-5" />
@@ -138,7 +141,10 @@ function Hero({
             {formatPlazaTopicSchedule(topic)}
           </p>
         </div>
-        {sessionInfo && <InterviewStatusBadge status={sessionInfo.status} />}
+        {/* 受付を終えた議題では、途中のセッションを再開できないので「中断中」は出さない（回答完了だけ出す） */}
+        {sessionInfo && (accepting || sessionInfo.status === "completed") && (
+          <InterviewStatusBadge status={sessionInfo.status} />
+        )}
       </div>
 
       <InterviewFeatureList features={TOPIC_FEATURES} />

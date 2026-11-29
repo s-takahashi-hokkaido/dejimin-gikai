@@ -2,6 +2,7 @@ import "server-only";
 
 import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
 import { INTERVIEW_NOT_ACCEPTING_MESSAGE } from "@/features/chat/shared/utils/user-facing-error-message";
+import type { PlazaFlagOptions } from "../../shared/utils/interview-accepts-responses";
 import { updateInterviewSessionArchived } from "../repositories/interview-session-repository";
 import {
   verifySessionOwnership,
@@ -20,7 +21,7 @@ export interface ArchiveInterviewSessionResult {
  */
 export async function archiveInterviewSessionCore(
   sessionId: string,
-  deps?: LoaderDeps
+  deps?: LoaderDeps & PlazaFlagOptions
 ): Promise<ArchiveInterviewSessionResult> {
   const ownershipResult = await verifySessionOwnership(sessionId, deps);
 
@@ -30,7 +31,7 @@ export async function archiveInterviewSessionCore(
 
   try {
     // 受付を終えた議題のセッションは、やり直し（アーカイブ）もさせない（P7。クローズ後は回答を動かさない）
-    await assertSessionAcceptsResponses(sessionId);
+    await assertSessionAcceptsResponses(sessionId, deps);
   } catch (error) {
     if (
       error instanceof ChatError &&

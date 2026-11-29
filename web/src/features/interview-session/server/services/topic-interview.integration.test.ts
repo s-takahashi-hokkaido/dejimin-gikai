@@ -20,7 +20,10 @@ import {
   createGenerateMock,
   createStreamMock,
 } from "@/test-utils/mock-language-model";
+import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
+import { getInterviewConfigForSubject } from "@/features/interview-config/server/loaders/get-interview-config-for-subject";
 import type { InterviewSession } from "../../shared/types";
+import { getInterviewSubject } from "../loaders/get-interview-subject";
 import { initializeInterviewChat } from "../loaders/initialize-interview-chat";
 import { findInterviewMessagesBySessionId } from "../repositories/interview-session-repository";
 import type { GetUserFn } from "../utils/verify-session-ownership";
@@ -43,6 +46,18 @@ import { handleInterviewChatRequest } from "./handle-interview-chat-request";
  *
  * LLM は差し替える（ai/test の MockLanguageModelV3）。議題の設定と中身は、差し替えずに DB から読む。
  */
+
+/**
+ * 公開前（機能フラグがオフ）のまま、オープン中の議題の流れを確かめるために、フラグをオンとして渡す
+ * （vi.mock は使わず、受付の判定に DI で渡す）。フラグがオフのときの拒否は「機能フラグ」の describe で確かめる
+ */
+const PLAZA_ON = { plazaEnabled: true };
+const PLAZA_ON_DEPS = {
+  getInterviewConfig: (subject: InterviewSubjectRef) =>
+    getInterviewConfigForSubject(subject, PLAZA_ON),
+  getSubject: (subject: InterviewSubjectRef) =>
+    getInterviewSubject(subject, PLAZA_ON),
+};
 
 function createGetUser(userId: string): GetUserFn {
   return async () => ({ data: { user: { id: userId } }, error: null });
@@ -166,7 +181,7 @@ describe("議題へのインタビュー（P7）", () => {
       const result = await initializeInterviewChat(
         { kind: "topic", id: topic.id },
         config.id,
-        { getUser: createGetUser(testUser.id), model }
+        { getUser: createGetUser(testUser.id), model, ...PLAZA_ON }
       );
 
       expect(result.session.interview_config_id).toBe(config.id);
@@ -214,6 +229,7 @@ describe("議題へのインタビュー（P7）", () => {
           chatModel,
           getSession: async () => session,
           getMessages: async () => [],
+          ...PLAZA_ON_DEPS,
         },
       });
       expect(response.status).toBe(200);
@@ -256,6 +272,7 @@ describe("議題へのインタビュー（P7）", () => {
           summaryModel,
           getSession: async () => session,
           getMessages: async () => [],
+          ...PLAZA_ON_DEPS,
         },
       });
       await consumeResponseStream(response);
@@ -296,18 +313,19 @@ describe("議題へのインタビュー（P7）", () => {
       const { config } = await createTopic();
 
       await expect(
-        assertConfigAcceptsResponses(config.id)
+        assertConfigAcceptsResponses(config.id, PLAZA_ON)
       ).resolves.toBeUndefined();
       const session = await createInterviewSessionCore({
         interviewConfigId: config.id,
-        deps: { getUser: createGetUser(testUser.id) },
+        deps: { getUser: createGetUser(testUser.id), ...PLAZA_ON },
       });
       await expect(
-        assertSessionAcceptsResponses(session.id)
+        assertSessionAcceptsResponses(session.id, PLAZA_ON)
       ).resolves.toBeUndefined();
       await expect(
         archiveInterviewSessionCore(session.id, {
           getUser: createGetUser(testUser.id),
+          ...PLAZA_ON,
         })
       ).resolves.toEqual({ success: true });
     });
@@ -330,6 +348,7 @@ describe("議題へのインタビュー（P7）", () => {
             chatModel,
             getSession: async () => session,
             getMessages: async () => [],
+            ...PLAZA_ON_DEPS,
           },
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
@@ -356,6 +375,7 @@ describe("議題へのインタビュー（P7）", () => {
             summaryModel,
             getSession: async () => session,
             getMessages: async () => [],
+            ...PLAZA_ON_DEPS,
           },
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
@@ -372,12 +392,13 @@ describe("議題へのインタビュー（P7）", () => {
         initializeInterviewChat({ kind: "topic", id: topic.id }, config.id, {
           getUser: createGetUser(testUser.id),
           model,
+          ...PLAZA_ON,
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
         createInterviewSessionCore({
           interviewConfigId: config.id,
-          deps: { getUser: createGetUser(testUser.id) },
+          deps: { getUser: createGetUser(testUser.id), ...PLAZA_ON },
         })
       ).rejects.toBeInstanceOf(ChatError);
 
@@ -392,11 +413,12 @@ describe("議題へのインタビュー（P7）", () => {
       const session = await createSession(config.id);
 
       await expect(
-        assertSessionAcceptsResponses(session.id)
+        assertSessionAcceptsResponses(session.id, PLAZA_ON)
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
         archiveInterviewSessionCore(session.id, {
           getUser: createGetUser(testUser.id),
+          ...PLAZA_ON,
         })
       ).resolves.toEqual({
         success: false,
@@ -429,16 +451,18 @@ describe("議題へのインタビュー（P7）", () => {
             chatModel,
             getSession: async () => session,
             getMessages: async () => [],
+            ...PLAZA_ON_DEPS,
           },
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
         initializeInterviewChat({ kind: "topic", id: topic.id }, config.id, {
           getUser: createGetUser(testUser.id),
+          ...PLAZA_ON,
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
-        assertSessionAcceptsResponses(session.id)
+        assertSessionAcceptsResponses(session.id, PLAZA_ON)
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
 
       expect(await findInterviewMessagesBySessionId(session.id)).toHaveLength(
@@ -470,11 +494,12 @@ describe("議題へのインタビュー（P7）", () => {
             chatModel: createStreamMock([chatResponse]),
             getSession: async () => null,
             getMessages: async () => [],
+            ...PLAZA_ON_DEPS,
           },
         })
       ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
       await expect(
-        assertConfigAcceptsResponses(config.id)
+        assertConfigAcceptsResponses(config.id, PLAZA_ON)
       ).rejects.toBeInstanceOf(ChatError);
       expect(await countSessions(config.id)).toBe(0);
     });
@@ -505,6 +530,7 @@ describe("議題へのインタビュー（P7）", () => {
           chatModel,
           getSession: async () => session,
           getMessages: async () => [],
+          ...PLAZA_ON_DEPS,
         },
       })
     ).rejects.toMatchObject({ code: ChatErrorCode.DAILY_COST_LIMIT_REACHED });
@@ -519,10 +545,51 @@ describe("議題へのインタビュー（P7）", () => {
     const result = await initializeInterviewChat(
       { kind: "topic", id: topic.id },
       config.id,
-      { getUser: createGetUser(testUser.id), model }
+      { getUser: createGetUser(testUser.id), model, ...PLAZA_ON }
     );
     expect(result.messages).toHaveLength(0);
     expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  describe("機能フラグ（公開前）", () => {
+    it("広場のフラグがオフ（今の設定）なら、オープン中の議題でも API から回答できない", async () => {
+      const { topic, config } = await createTopic();
+      const session = await createSession(config.id);
+      const chatModel = createStreamMock([chatResponse]);
+
+      // 差し替えずに本物のフラグ（siteConfig.features.plaza。P12 まではオフ）を読む
+      await expect(
+        handleInterviewChatRequest({
+          messages: [{ role: "user", content: "公開前の回答" }],
+          subject: { kind: "topic", id: topic.id },
+          currentStage: "chat",
+          deps: {
+            chatModel,
+            getSession: async () => session,
+            getMessages: async () => [],
+          },
+        })
+      ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
+      await expect(
+        initializeInterviewChat({ kind: "topic", id: topic.id }, config.id, {
+          getUser: createGetUser(testUser.id),
+        })
+      ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
+      await expect(
+        createInterviewSessionCore({
+          interviewConfigId: config.id,
+          deps: { getUser: createGetUser(testUser.id) },
+        })
+      ).rejects.toBeInstanceOf(ChatError);
+      await expect(
+        assertSessionAcceptsResponses(session.id)
+      ).rejects.toMatchObject({ code: ChatErrorCode.INTERVIEW_NOT_ACCEPTING });
+
+      expect(await findInterviewMessagesBySessionId(session.id)).toHaveLength(
+        0
+      );
+      expect(chatModel.doStreamCalls).toHaveLength(0);
+    });
   });
 
   it("議案のセッションは、これまでどおり受け付ける", async () => {

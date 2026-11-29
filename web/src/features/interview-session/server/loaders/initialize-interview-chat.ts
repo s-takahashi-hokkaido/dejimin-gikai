@@ -6,6 +6,7 @@ import { getChatSupabaseUser } from "@/features/chat/server/utils/supabase-serve
 import { assertConfigAcceptsResponses } from "@/features/interview-session/server/services/assert-interview-accepts-responses";
 import { generateInitialQuestion } from "@/features/interview-session/server/services/generate-initial-question";
 import type { InterviewMessage, InterviewSession } from "../../shared/types";
+import type { PlazaFlagOptions } from "../../shared/utils/interview-accepts-responses";
 import {
   createInterviewSessionRecord,
   findActiveInterviewSession,
@@ -16,7 +17,7 @@ import type { GetUserFn } from "../utils/verify-session-ownership";
 type InitializeInterviewChatDeps = {
   getUser?: GetUserFn;
   model?: LanguageModel;
-};
+} & PlazaFlagOptions;
 
 type InitializeInterviewChatResult = {
   session: InterviewSession;
@@ -46,7 +47,7 @@ export async function initializeInterviewChat(
   }
 
   // 議題はオープン中だけ回答を受け付ける（P7）。途中のセッションの再開も、クローズ後はさせない
-  await assertConfigAcceptsResponses(interviewConfigId);
+  await assertConfigAcceptsResponses(interviewConfigId, deps);
 
   // セッション取得または作成
   let session = await findActiveInterviewSession(interviewConfigId, user.id);
@@ -67,7 +68,7 @@ export async function initializeInterviewChat(
       sessionId: session.id,
       subject,
       interviewConfigId,
-      deps: { model: deps?.model },
+      deps: { model: deps?.model, plazaEnabled: deps?.plazaEnabled },
     });
 
     if (initialQuestion) {
