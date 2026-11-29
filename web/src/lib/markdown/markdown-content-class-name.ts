@@ -1,0 +1,32 @@
+/**
+ * parseMarkdown で描画した本文の見た目（見出し・箇条書き・表・リンク・H2 ごとの section・YouTube 埋め込み）
+ *
+ * 議案詳細の本文と、AIインタビュー広場の議題の本文で同じ見た目にするため、1か所で持つ。
+ * 描画した要素を、このクラスを付けた div で囲む。
+ */
+export const MARKDOWN_CONTENT_CLASS_NAME = [
+  "markdown-content max-w-none text-base",
+  "[&_h1]:text-2xl [&_h1]:font-bold [&_h1]:mb-4",
+  "[&_h2]:text-[22px] [&_h2]:font-bold [&_h2]:mb-4",
+  "[&_h3]:text-lg [&_h3]:font-semibold [&_h3]:mb-2",
+  "[&_h4]:text-base [&_h4]:font-bold [&_h4]:mt-6 [&_h4]:mb-2",
+  "[&_p]:mb-4 [&_p]:leading-relaxed",
+  "[&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-4",
+  "[&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-4",
+  "[&_li]:mb-4",
+  "[&_a]:!underline [&_a]:!underline-offset-[3px]",
+  "[&_a:hover]:opacity-70",
+  "[&_blockquote]:border-l-4 [&_blockquote]:border-gray-300",
+  "[&_blockquote]:pl-4",
+  "[&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:mb-4",
+  "[&_th]:border [&_th]:border-gray-300 [&_th]:bg-gray-100 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold",
+  "[&_td]:border [&_td]:border-gray-300 [&_td]:px-3 [&_td]:py-2",
+  "[&_pre]:bg-gray-100 [&_pre]:p-4 [&_pre]:rounded [&_pre]:overflow-x-auto",
+  "[&_code]:bg-gray-100 [&_code]:px-1 [&_code]:rounded",
+  "[&_section]:bg-white [&_section]:px-4 [&_section]:py-8 [&_section]:rounded-md [&_section]:mb-9",
+  "[&_section]:break-all",
+  "[&_section>*:last-child]:mb-0",
+  "[&_section:has(>iframe)]:p-0",
+  "[&_iframe.youtube-embed]:w-full [&_iframe.youtube-embed]:aspect-video [&_iframe.youtube-embed]:mb-4",
+  "[&_iframe.youtube-embed]:rounded-lg [&_iframe.youtube-embed]:shadow-md",
+].join(" ");

@@ -1,6 +1,10 @@
 import "server-only";
 import { createAdminClient } from "@dejimin-gikai/supabase";
-import type { PlazaTopicListRow } from "../../shared/types/plaza-topic";
+import type {
+  PlazaTopicDetailRow,
+  PlazaTopicListRow,
+} from "../../shared/types/plaza-topic";
+import { PLAZA_VISIBLE_TOPIC_STATUSES } from "../../shared/utils/build-plaza-topic-detail";
 
 /**
  * オープン中の議題を、seed で決まるランダムな順に1ページ分引く（SQL 関数 list_open_plaza_topics）
@@ -35,4 +39,31 @@ export async function findOpenPlazaTopics({
     throw new Error(`Failed to list open plaza topics: ${error.message}`);
   }
   return data ?? [];
+}
+
+/**
+ * 来訪者に見せる議題（オープン中・クローズ済みで、取り下げていない）を1件引く。無ければ null
+ *
+ * 下書きと取り下げ済みの議題は、本文を DB から持ち出さないように、ここで除く。
+ *
+ * @param id 議題の ID。UUID の形であること（呼び出し側で確かめる。uuid 列に別の形を渡すと DB がエラーを返す）
+ */
+export async function findPublishedPlazaTopicById(
+  id: string
+): Promise<PlazaTopicDetailRow | null> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .select(
+      "id, title, body_md, status, opened_at, closes_at, closed_at, author_display_name, author_role, author_faction_name, withdrawn_at"
+    )
+    .eq("id", id)
+    .in("status", PLAZA_VISIBLE_TOPIC_STATUSES)
+    .is("withdrawn_at", null)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Failed to fetch plaza topic: ${error.message}`);
+  }
+  return data;
 }

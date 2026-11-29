@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { PlazaTopicDetail } from "../types/plaza-topic";
+import { buildPlazaTopicMetadata } from "./build-plaza-topic-metadata";
+
+const SITE_NAME = "デジ民議会";
+
+function topic(overrides: Partial<PlazaTopicDetail> = {}): PlazaTopicDetail {
+  return {
+    id: "00000000-0000-4000-8000-000000000001",
+    title: "冬の除雪について",
+    bodyMd: "本文",
+    author: {
+      displayName: "札幌太郎",
+      role: "legislator",
+      factionName: "市民の会",
+    },
+    status: "open",
+    openedAt: "2026-11-28T03:00:00.000Z",
+    closesAt: "2026-12-28T03:00:00.000Z",
+    closedAt: null,
+    ...overrides,
+  };
+}
+
+describe("buildPlazaTopicMetadata", () => {
+  it("タイトルに議題名と広場の名前を入れ、canonical は議題詳細の URL", () => {
+    const metadata = buildPlazaTopicMetadata(topic(), SITE_NAME);
+
+    expect(metadata.title).toBe(
+      "冬の除雪について | AIインタビュー広場 | デジ民議会"
+    );
+    expect(metadata.alternates?.canonical).toBe(
+      "/plaza/00000000-0000-4000-8000-000000000001"
+    );
+  });
+
+  it("説明に作成者を入れる（議員は会派、候補者は「候補者」）", () => {
+    expect(buildPlazaTopicMetadata(topic(), SITE_NAME).description).toBe(
+      "札幌太郎（市民の会）が出した問いです。AIインタビューで答えられます。"
+    );
+    expect(
+      buildPlazaTopicMetadata(
+        topic({
+          author: {
+            displayName: "北海花子",
+            role: "candidate",
+            factionName: null,
+          },
+        }),
+        SITE_NAME
+      ).description
+    ).toBe(
+      "北海花子（候補者）が出した問いです。AIインタビューで答えられます。"
+    );
+  });
+
+  it("クローズ済みなら、受付が終わったことを説明に書く", () => {
+    const metadata = buildPlazaTopicMetadata(
+      topic({ status: "closed", closedAt: "2026-12-20T03:00:00.000Z" }),
+      SITE_NAME
+    );
+
+    expect(metadata.description).toBe(
+      "札幌太郎（市民の会）が出した問いです。受付は終了しました。"
+    );
+  });
+
+  it("議題が無ければ、見つからない旨のタイトルだけにする", () => {
+    expect(buildPlazaTopicMetadata(null, SITE_NAME)).toEqual({
+      title: "議題が見つかりません | デジ民議会",
+    });
+  });
+});
