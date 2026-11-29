@@ -3,6 +3,8 @@ import type { PlazaTopicDetail } from "../types/plaza-topic";
 import { buildPlazaTopicMetadata } from "./build-plaza-topic-metadata";
 
 const SITE_NAME = "デジ民議会";
+const OG_IMAGE_URL = "https://example.com/og.png";
+const SITE = { siteName: SITE_NAME, ogImageUrl: OG_IMAGE_URL };
 
 function topic(overrides: Partial<PlazaTopicDetail> = {}): PlazaTopicDetail {
   return {
@@ -24,7 +26,7 @@ function topic(overrides: Partial<PlazaTopicDetail> = {}): PlazaTopicDetail {
 
 describe("buildPlazaTopicMetadata", () => {
   it("タイトルに議題名と広場の名前を入れ、canonical は議題詳細の URL", () => {
-    const metadata = buildPlazaTopicMetadata(topic(), SITE_NAME);
+    const metadata = buildPlazaTopicMetadata(topic(), SITE);
 
     expect(metadata.title).toBe(
       "冬の除雪について | AIインタビュー広場 | デジ民議会"
@@ -35,7 +37,7 @@ describe("buildPlazaTopicMetadata", () => {
   });
 
   it("説明に作成者を入れる（議員は会派、候補者は「候補者」）", () => {
-    expect(buildPlazaTopicMetadata(topic(), SITE_NAME).description).toBe(
+    expect(buildPlazaTopicMetadata(topic(), SITE).description).toBe(
       "札幌太郎（市民の会）が出した問いです。AIインタビューで答えられます。"
     );
     expect(
@@ -47,7 +49,7 @@ describe("buildPlazaTopicMetadata", () => {
             factionName: null,
           },
         }),
-        SITE_NAME
+        SITE
       ).description
     ).toBe(
       "北海花子（候補者）が出した問いです。AIインタビューで答えられます。"
@@ -57,7 +59,7 @@ describe("buildPlazaTopicMetadata", () => {
   it("クローズ済みなら、受付が終わったことを説明に書く", () => {
     const metadata = buildPlazaTopicMetadata(
       topic({ status: "closed", closedAt: "2026-12-20T03:00:00.000Z" }),
-      SITE_NAME
+      SITE
     );
 
     expect(metadata.description).toBe(
@@ -66,8 +68,29 @@ describe("buildPlazaTopicMetadata", () => {
   });
 
   it("議題が無ければ、見つからない旨のタイトルだけにする", () => {
-    expect(buildPlazaTopicMetadata(null, SITE_NAME)).toEqual({
+    expect(buildPlazaTopicMetadata(null, SITE)).toEqual({
       title: "議題が見つかりません | デジ民議会",
+    });
+  });
+
+  it("共有用の openGraph と twitter に、議題の文面・画像・サイト名を入れる", () => {
+    const metadata = buildPlazaTopicMetadata(topic(), SITE);
+    const title = "冬の除雪について | AIインタビュー広場 | デジ民議会";
+    const description =
+      "札幌太郎（市民の会）が出した問いです。AIインタビューで答えられます。";
+
+    expect(metadata.openGraph).toEqual({
+      title,
+      description,
+      type: "article",
+      siteName: SITE_NAME,
+      images: [{ url: OG_IMAGE_URL, alt: "デジ民議会のOGPイメージ" }],
+    });
+    expect(metadata.twitter).toEqual({
+      card: "summary_large_image",
+      title,
+      description,
+      images: [OG_IMAGE_URL],
     });
   });
 });

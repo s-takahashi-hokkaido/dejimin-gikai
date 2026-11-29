@@ -9,11 +9,15 @@ import { formatPlazaTopicAuthor } from "./format-plaza-topic-author";
  * 説明には作成者を必ず入れる。共有されたリンクの先でも、誰の問いかが分かるようにする（設計思想 2-2）。
  * 本文の Markdown は説明に使わない（記法を取り除くと文が崩れることがあるため）。
  *
- * @param siteName サイト名（`siteConfig.siteName`）
+ * openGraph と twitter は、ルートのレイアウトの値に足されるのではなく丸ごと置き換わるので、
+ * 画像とサイト名もここで入れる（入れないと、共有したときに画像が出ず、X ではサイトの既定の文面が出る）。
+ *
+ * @param site.siteName サイト名（`siteConfig.siteName`）
+ * @param site.ogImageUrl 共有用の画像の絶対 URL（SNS のクローラーは相対パスを解決しない）
  */
 export function buildPlazaTopicMetadata(
   topic: PlazaTopicDetail | null,
-  siteName: string
+  { siteName, ogImageUrl }: { siteName: string; ogImageUrl: string }
 ): Metadata {
   if (!topic) {
     return { title: `議題が見つかりません | ${siteName}` };
@@ -32,6 +36,18 @@ export function buildPlazaTopicMetadata(
     alternates: {
       canonical: getSubjectDetailLink({ kind: "topic", id: topic.id }),
     },
-    openGraph: { title, description, type: "article" },
+    openGraph: {
+      title,
+      description,
+      type: "article",
+      siteName,
+      images: [{ url: ogImageUrl, alt: `${siteName}のOGPイメージ` }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [ogImageUrl],
+    },
   };
 }
