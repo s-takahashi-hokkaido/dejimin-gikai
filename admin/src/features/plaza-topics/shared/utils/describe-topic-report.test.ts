@@ -17,9 +17,17 @@ describe("TOPIC_REPORT_STATE_LABELS", () => {
 
 describe("describeTopicReport", () => {
   it("作成中は、完了したら公開されることを示す", () => {
-    expect(describeTopicReport({ kind: "in_progress" })).toContain(
-      "来訪者にそのまま公開されます"
+    expect(
+      describeTopicReport({ kind: "in_progress", waiting: false })
+    ).toContain(
+      "レポートを作成しています。完了すると、来訪者にそのまま公開されます"
     );
+  });
+
+  it("始まる前は、遅くとも次の定期実行で始まることを示す", () => {
+    expect(
+      describeTopicReport({ kind: "in_progress", waiting: true })
+    ).toContain("遅くとも次の定期実行で始まります");
   });
 
   it("回答なしは、レポートを作っていないことを示す", () => {
@@ -31,7 +39,9 @@ describe("describeTopicReport", () => {
   it("自動の再実行が残っていれば、自動で作り直すことを示す", () => {
     expect(
       describeTopicReport({ kind: "failed", attempts: 1, willAutoRetry: true })
-    ).toBe("レポートの作成に失敗しました（1回目）。自動で作り直します。");
+    ).toBe(
+      "レポートの作成に失敗しました（1回目）。自動で作り直します（遅くとも次の定期実行で始まります）。"
+    );
   });
 
   it("自動の再実行を使い切ったら、運営者が再実行できることを示す", () => {

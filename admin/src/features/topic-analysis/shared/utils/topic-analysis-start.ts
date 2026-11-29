@@ -28,7 +28,8 @@ export const TOPIC_ANALYSIS_STALE_MESSAGE = `${TOPIC_ANALYSIS_STALE_MINUTES}分�
  * 分析の始め方
  *
  * - auto: クローズ（手動・自動）・自動の再実行・定期実行の拾い直し。試した回数の上限がある
- * - manual: 運営者の再実行（自動の再実行を使い切った後など）。上限は無い
+ * - manual: 運営者の再実行（自動の再実行を使い切った後など）。上限は無い。
+ *   失敗してもその場では作り直さないが、試した回数が自動の上限に満たなければ、定期実行が拾い直す
  */
 export type TopicAnalysisStartMode = "auto" | "manual";
 

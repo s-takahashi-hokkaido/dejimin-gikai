@@ -34,6 +34,18 @@ export async function POST(request: Request) {
       after(() => runScheduledTopicReports(plan.reportTopicIds));
     }
 
+    // クローズに失敗した議題があれば、ほかの処理を済ませたうえで 500 にする（cron のログに ERROR として残す）
+    if (plan.closeFailedTopicIds.length > 0) {
+      return Response.json(
+        {
+          enabled: true,
+          ...plan,
+          error: "期限切れの議題の一部をクローズできませんでした",
+        },
+        { status: 500 }
+      );
+    }
+
     return Response.json({ enabled: true, ...plan });
   } catch (error) {
     console.error("[TopicReport] Scheduled run failed:", error);

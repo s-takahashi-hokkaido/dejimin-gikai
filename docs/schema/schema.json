@@ -5958,6 +5958,12 @@
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.list_interview_topics_awaiting_report",
+      "return_type": "uuid",
+      "arguments": "p_max_attempts integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

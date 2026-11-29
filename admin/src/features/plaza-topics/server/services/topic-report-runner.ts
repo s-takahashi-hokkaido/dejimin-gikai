@@ -1,7 +1,6 @@
 import "server-only";
 import type { InterviewSubjectRef } from "@dejimin-gikai/shared/interview-subject";
 import {
-  countCompletedInterviewSessions,
   failStaleVersion,
   findActiveTopicVersions,
 } from "@/features/topic-analysis/server/repositories/topic-analysis-repository";
@@ -12,8 +11,8 @@ import {
   type TopicAnalysisStart,
 } from "@/features/topic-analysis/server/services/topic-analysis-orchestrator";
 import {
-  decideTopicAnalysisStart,
   isTopicAnalysisVersionStale,
+  TOPIC_ANALYSIS_MAX_AUTO_ATTEMPTS,
   TOPIC_ANALYSIS_STALE_MESSAGE,
   TOPIC_ANALYSIS_STALE_MINUTES,
 } from "@/features/topic-analysis/shared/utils/topic-analysis-start";
@@ -24,8 +23,8 @@ import {
 import { invalidatePlazaWebCache } from "../lib/invalidate-plaza-web-cache";
 import {
   closeExpiredTopic,
-  findClosedTopicsWithReportVersions,
   findOpenTopicDeadlines,
+  findTopicIdsAwaitingReport,
 } from "../repositories/plaza-topic-repository";
 
 /**
@@ -102,6 +101,8 @@ export async function runTopicReport(
 export type ScheduledTopicReportsPlan = {
   /** 期限切れでクローズした議題 */
   closedTopicIds: string[];
+  /** 期限切れだが、クローズに失敗した議題（次の定期実行でもう一度試す） */
+  closeFailedTopicIds: string[];
   /** 作成中のまま進まなくなったため、失敗にしたバージョン */
   staleVersionIds: string[];
   /** これからレポートを作る（作り直す）議題 */
@@ -111,11 +112,11 @@ export type ScheduledTopicReportsPlan = {
 /**
  * 定期実行（cron から内部 API）の下準備。レポートの作成そのものは runScheduledTopicReports で行う
  *
- * 1. 期限切れの議題をクローズする（設計思想 2-10）
+ * 1. 期限切れの議題をクローズする（設計思想 2-10）。1件で失敗しても、残りの議題は続ける
  * 2. 作成中のまま進まなくなった（サーバーの再起動などで止まった）バージョンを失敗にする
- * 3. レポートを作る必要がある議題を洗い出す。期限切れでクローズした議題に加えて、
- *    手動クローズの直後に作り損ねた議題と、自動の再実行が途中で止まった議題を拾い直す。
- *    完了した回答が0件の議題（「回答なし」）は入れない
+ * 3. レポートを作る必要がある議題を洗い出す（DB の関数 list_interview_topics_awaiting_report）。
+ *    期限切れでクローズした議題に加えて、手動クローズの直後に作り損ねた議題と、自動の再実行が途中で止まった議題を拾い直す。
+ *    完了した回答が0件の議題（「回答なし」）と、自動で試す回数を使い切った議題は入れない
  *
  * 続けて2回呼んでも、クローズは1回だけ、レポートの作成も議題ごとに1つだけになる
  * （クローズは状態を条件に書き込み、バージョンは DB の部分ユニークインデックスが1つに限る）。
@@ -125,19 +126,35 @@ export async function prepareScheduledTopicReports(
   deps: Pick<TopicReportDeps, "invalidateWebCache"> = {}
 ): Promise<ScheduledTopicReportsPlan> {
   const closedTopicIds: string[] = [];
+  const closeFailedTopicIds: string[] = [];
   const record = buildTopicExpiredCloseRecord(now);
-  for (const topic of await findOpenTopicDeadlines()) {
-    if (
-      !isTopicExpired({ status: topic.status, closesAt: topic.closes_at }, now)
-    ) {
-      continue;
+  try {
+    for (const topic of await findOpenTopicDeadlines()) {
+      if (
+        !isTopicExpired(
+          { status: topic.status, closesAt: topic.closes_at },
+          now
+        )
+      ) {
+        continue;
+      }
+      try {
+        if (await closeExpiredTopic(topic.id, record)) {
+          closedTopicIds.push(topic.id);
+        }
+      } catch (error) {
+        console.error(
+          `[TopicReport] Failed to close expired topic. topic=${topic.id}`,
+          error
+        );
+        closeFailedTopicIds.push(topic.id);
+      }
     }
-    if (await closeExpiredTopic(topic.id, record)) {
-      closedTopicIds.push(topic.id);
+  } finally {
+    // 途中で失敗しても、クローズできた議題は来訪者の画面にも反映する
+    if (closedTopicIds.length > 0) {
+      await (deps.invalidateWebCache ?? invalidatePlazaWebCache)();
     }
-  }
-  if (closedTopicIds.length > 0) {
-    await (deps.invalidateWebCache ?? invalidatePlazaWebCache)();
   }
 
   const staleVersionIds: string[] = [];
@@ -159,24 +176,16 @@ export async function prepareScheduledTopicReports(
     }
   }
 
-  const reportTopicIds: string[] = [];
-  for (const topic of await findClosedTopicsWithReportVersions()) {
-    if (decideTopicAnalysisStart(topic.versions, "auto") !== "start") {
-      continue;
-    }
-    // バージョンがまだ無い議題のうち、クローズ時点で完了した回答が0件のもの（「回答なし」）は作らないので入れない
-    if (
-      topic.versions.length === 0 &&
-      (await countCompletedInterviewSessions(topicSubject(topic.id), {
-        completedBefore: topic.closedAt ?? undefined,
-      })) === 0
-    ) {
-      continue;
-    }
-    reportTopicIds.push(topic.id);
-  }
+  const reportTopicIds = await findTopicIdsAwaitingReport(
+    TOPIC_ANALYSIS_MAX_AUTO_ATTEMPTS
+  );
 
-  return { closedTopicIds, staleVersionIds, reportTopicIds };
+  return {
+    closedTopicIds,
+    closeFailedTopicIds,
+    staleVersionIds,
+    reportTopicIds,
+  };
 }
 
 /**

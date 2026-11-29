@@ -8,6 +8,7 @@ import {
   TOPIC_REPORT_STATE_LABELS,
   type TopicReportSummary,
 } from "../../shared/utils/describe-topic-report";
+import { canStartTopicReportManually } from "../../shared/utils/summarize-topic-report";
 import type { TopicReportView } from "../loaders/load-topic-report";
 
 const STATE_BADGE_VARIANTS = {
@@ -22,7 +23,8 @@ const STATE_BADGE_VARIANTS = {
  *
  * 状態（作成中・完了・失敗・回答なし）と、完了したレポートの本文を出す。ほかの人の議題のレポートも読める（K1）。
  * レポートの編集・非公開化の操作は、作成者にも運営者にも出さない（設計思想 2-5）。
- * 失敗したときの再実行と失敗の理由（技術的な内容）は、運営者だけに出す（押せるかどうかは Server Action でも確かめる）。
+ * 失敗したとき（と、作成が始まる前にサーバーが止まったとき）の再実行と、失敗の理由（技術的な内容）は、運営者だけに出す
+ * （押せるかどうかは Server Action でも確かめる）。
  */
 export function TopicReportSection({
   topicId,
@@ -73,8 +75,12 @@ export function TopicReportSection({
             </p>
           )}
         </div>
-        {summary.kind === "failed" && canRetry && (
-          <RetryTopicReportButton topicId={topicId} title={title} />
+        {canRetry && canStartTopicReportManually(summary) && (
+          <RetryTopicReportButton
+            topicId={topicId}
+            title={title}
+            isFirstRun={summary.kind === "in_progress"}
+          />
         )}
       </div>
 

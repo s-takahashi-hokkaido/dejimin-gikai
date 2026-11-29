@@ -48,8 +48,17 @@ fi
 # env ファイルは systemd の EnvironmentFile の形式（KEY=VALUE、クォート無し）。source せずに1行だけ読む。
 # 同じキーが複数あれば、systemd と同じく後の行を使う
 secret="$(grep -E '^REVALIDATE_SECRET=' "${env_file}" | tail -n 1 | cut -d= -f2- || true)"
+# systemd と同じく、値全体を囲むクォート（"…" か '…'）は外す。admin が読む値と同じものを送るため
+if [[ "${secret}" =~ ^\"(.*)\"$ || "${secret}" =~ ^\'(.*)\'$ ]]; then
+  secret="${BASH_REMATCH[1]}"
+fi
 if [[ -z "${secret}" ]]; then
   log "ERROR: ${env_file} に REVALIDATE_SECRET が無い"
+  exit 1
+fi
+# 下の curl の設定（"…" で囲む）を壊さないよう、" と \ は受け付けない（openssl rand -hex 32 の値なら含まない）
+if [[ "${secret}" == *[\"\\]* ]]; then
+  log "ERROR: REVALIDATE_SECRET に \" か \\ が含まれている。openssl rand -hex 32 の値にする"
   exit 1
 fi
 

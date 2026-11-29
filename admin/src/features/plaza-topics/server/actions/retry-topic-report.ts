@@ -8,6 +8,7 @@ import type {
   TopicActionResult,
   TopicIdInput,
 } from "../../shared/types/plaza-topic";
+import { invalidatePlazaWebCache } from "../lib/invalidate-plaza-web-cache";
 import { requirePlazaOperator } from "../lib/plaza-access";
 import { loadViewableTopic } from "../loaders/load-plaza-topics";
 import { runTopicReportVersion } from "../services/topic-report-runner";
@@ -23,9 +24,12 @@ const RETRY_DENIED_MESSAGES = {
 /**
  * 失敗したレポート（論点分析）の生成を、運営者が再実行する（機能設計 §5-2・§6-1）
  *
+ * 作成が始まる前にサーバーが止まった議題（クローズ済みでバージョンが無く、回答がある）も、定期実行を待たずに始められる。
+ *
  * - 運営者だけが使える。議員・出馬者は、自分の議題でも使えない（作成者がレポートを作り直す経路を作らない。設計思想 2-5）
  * - 作成中・完了のレポートがある議題は再実行しない（完了したレポートは作り直さない）
- * - 自動の再実行（K9）を使い切った後でも、1回ずつ再実行できる。失敗しても自動では作り直さない
+ * - 自動の再実行（K9）を使い切った後でも、1回ずつ再実行できる。この実行が失敗しても、その場では作り直さない
+ *   （試した回数が自動の上限に満たなければ、定期実行が拾い直す）
  */
 export async function retryTopicReport(
   input: TopicIdInput
@@ -54,6 +58,8 @@ export async function retryTopicReport(
     after(() => runTopicReportVersion(topic.id, start.versionId));
 
     revalidatePath(`/plaza-topics/${topic.id}`);
+    // 来訪者の画面も「作成中」にする（終わったときにも runTopicReportVersion が更新する）
+    await invalidatePlazaWebCache();
     return { success: true };
   } catch (error) {
     console.error("Retry topic report error:", error);

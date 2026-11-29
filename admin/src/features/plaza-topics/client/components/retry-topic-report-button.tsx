@@ -21,13 +21,23 @@ import { retryTopicReport } from "../../server/actions/retry-topic-report";
 type RetryTopicReportButtonProps = {
   topicId: string;
   title: string;
+  /** まだ1回も作成していない（クローズの後、作成が始まる前にサーバーが止まった）とき true */
+  isFirstRun?: boolean;
 };
 
-/** 失敗したレポートの再実行ボタン（運営者だけに出す。確認ダイアログつき） */
+/**
+ * 失敗したレポートの再実行ボタン（運営者だけに出す。確認ダイアログつき）
+ *
+ * 作成が始まる前にサーバーが止まった議題では、定期実行を待たずに作成を始めるボタンにもなる。
+ */
 export function RetryTopicReportButton({
   topicId,
   title,
+  isFirstRun = false,
 }: RetryTopicReportButtonProps) {
+  const actionLabel = isFirstRun
+    ? "レポートの作成を始める"
+    : "レポートを再実行";
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -54,21 +64,25 @@ export function RetryTopicReportButton({
       <AlertDialogTrigger asChild>
         <Button variant="outline" size="sm" disabled={isSubmitting}>
           <RotateCcw className="h-4 w-4" />
-          {isSubmitting ? "開始中..." : "レポートを再実行"}
+          {isSubmitting ? "開始中..." : actionLabel}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>レポートの再実行</AlertDialogTitle>
+          <AlertDialogTitle>{actionLabel}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-2">
-              <p>「{title}」のレポートを、もう一度作成しますか？</p>
+              <p>
+                {isFirstRun
+                  ? `「${title}」のレポートの作成を、定期実行を待たずに始めますか？`
+                  : `「${title}」のレポートを、もう一度作成しますか？`}
+              </p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
-                  クローズした時点で完了していた回答から、論点分析をやり直します。数分かかります。
+                  クローズした時点で完了していた回答から、論点分析を行います。数分かかります。
                 </li>
                 <li>完了したレポートは、そのまま来訪者に公開されます。</li>
-                <li>失敗しても、自動では作り直しません。</li>
+                <li>失敗したときは、もう一度ここから再実行できます。</li>
               </ul>
             </div>
           </AlertDialogDescription>
@@ -76,7 +90,7 @@ export function RetryTopicReportButton({
         <AlertDialogFooter>
           <AlertDialogCancel>キャンセル</AlertDialogCancel>
           <AlertDialogAction onClick={handleRetry} disabled={isSubmitting}>
-            再実行する
+            {isFirstRun ? "始める" : "再実行する"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

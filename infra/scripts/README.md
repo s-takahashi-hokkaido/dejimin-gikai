@@ -18,7 +18,8 @@
 
 - admin の機能フラグ（`ADMIN_ENABLE_PLAZA`）がオフの間は `{"enabled":false}` が返り、何もしない。公開前から置いておいてよい
 - 応答の `closedTopicIds` が期限切れでクローズした議題、`reportTopicIds` がレポートの作成を始めた（作り直す）議題、
-  `staleVersionIds` が作成中のまま2時間以上進まなかったため失敗にした分析
+  `staleVersionIds` が作成中のまま2時間以上進まなかったため失敗にした分析。
+  `closeFailedTopicIds` はクローズに失敗した議題で、1件でもあれば admin は 500 を返し、スクリプトは `ERROR:` を出して失敗する（次の日にもう一度試す）
 - 分析そのものは admin が応答を返した後に1件ずつ走らせる。進み具合は `journalctl -u gikai-admin | grep TopicReport`
 - 続けて2回呼んでも、同じ議題のクローズとレポートの作成は1回だけ（DB の制約でも止めている）
 

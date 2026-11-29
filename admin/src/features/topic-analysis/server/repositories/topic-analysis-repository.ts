@@ -147,7 +147,10 @@ export async function updateVersionStep(
 }
 
 /**
- * バージョンの解析結果を保存する
+ * バージョンの解析結果を保存し、完了にする
+ *
+ * 作成中（pending・running）のバージョンだけを完了にする。進まなくなったとみなして定期実行が失敗にした
+ * バージョン（P9）が、後から走り終えても完了に戻らないようにするため（その間に作り直しが始まっていることがある）。
  */
 export async function updateVersionResult(
   versionId: string,
@@ -156,7 +159,7 @@ export async function updateVersionResult(
 ) {
   const supabase = createAdminClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("topic_analysis_versions")
     .update({
       summary_md: summaryMd,
@@ -165,10 +168,17 @@ export async function updateVersionResult(
       completed_at: new Date().toISOString(),
       current_step: null,
     })
-    .eq("id", versionId);
+    .eq("id", versionId)
+    .in("status", ["pending", "running"])
+    .select("id");
 
   if (error) {
     throw new Error(`Failed to update version result: ${error.message}`);
+  }
+  if ((data ?? []).length === 0) {
+    throw new Error(
+      "解析の途中でバージョンが作成中ではなくなったため、結果を保存しませんでした"
+    );
   }
 }
 

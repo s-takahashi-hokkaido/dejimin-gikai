@@ -28,7 +28,12 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  process.env.REVALIDATE_SECRET = originalSecret;
+  // undefined を代入すると文字列 "undefined" が入るので、元が無ければ消す
+  if (originalSecret === undefined) {
+    delete process.env.REVALIDATE_SECRET;
+  } else {
+    process.env.REVALIDATE_SECRET = originalSecret;
+  }
 });
 
 afterEach(async () => {

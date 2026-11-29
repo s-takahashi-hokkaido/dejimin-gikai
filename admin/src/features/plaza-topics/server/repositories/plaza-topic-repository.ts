@@ -317,32 +317,27 @@ export async function closeExpiredTopic(
   return (data ?? []).length > 0;
 }
 
-/** クローズ済みの議題と、その論点分析のバージョンの状態（レポートを作り損ねた議題を拾い直すため） */
-export async function findClosedTopicsWithReportVersions(): Promise<
-  {
-    id: string;
-    closedAt: string | null;
-    versions: { id: string; status: string }[];
-  }[]
-> {
+/**
+ * レポート（論点分析）を作る・作り直す必要があるクローズ済みの議題の ID（古いクローズ順）
+ *
+ * 作成中・完了のバージョンが無く、試した回数が maxAttempts 未満で、失敗したバージョンか
+ * クローズ時点で完了した回答がある議題（DB の関数 list_interview_topics_awaiting_report）。
+ * クローズ済みの議題は増え続けるので、全件を読まずに DB で絞る（PostgREST は1回に1000行まで）。
+ */
+export async function findTopicIdsAwaitingReport(
+  maxAttempts: number
+): Promise<string[]> {
   const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("interview_topics")
-    .select("id, closed_at, versions:topic_analysis_versions(id, status)")
-    .eq("status", "closed")
-    .order("closed_at", { ascending: true });
+  const { data, error } = await supabase.rpc(
+    "list_interview_topics_awaiting_report",
+    { p_max_attempts: maxAttempts }
+  );
 
   if (error) {
     throw new Error(
-      `Failed to fetch closed interview topics: ${error.message}`,
-      {
-        cause: error,
-      }
+      `Failed to fetch interview topics awaiting report: ${error.message}`,
+      { cause: error }
     );
   }
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    closedAt: row.closed_at,
-    versions: row.versions,
-  }));
+  return data ?? [];
 }

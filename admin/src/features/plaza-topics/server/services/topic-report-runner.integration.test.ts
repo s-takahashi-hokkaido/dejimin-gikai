@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { updateVersionResult } from "@/features/topic-analysis/server/repositories/topic-analysis-repository";
 import { createTopicAnalysisVersion } from "@/features/topic-analysis/server/services/topic-analysis-orchestrator";
 import {
   TOPIC_ANALYSIS_MAX_AUTO_ATTEMPTS,
@@ -354,6 +355,7 @@ describe("定期実行（prepareScheduledTopicReports → runScheduledTopicRepor
 
     expect(plan.closedTopicIds).toContain(expired.topic.id);
     expect(plan.closedTopicIds).not.toContain(notYet.topic.id);
+    expect(plan.closeFailedTopicIds).toEqual([]);
     expect(plan.reportTopicIds).toContain(expired.topic.id);
     expect(invalidateWebCache).toHaveBeenCalled();
     expect(await loadTopic(expired.topic.id)).toEqual({
@@ -475,6 +477,56 @@ describe("定期実行（prepareScheduledTopicReports → runScheduledTopicRepor
       "failed",
       "completed",
     ]);
+  });
+
+  it("止まったとみなして失敗にした分析が後から走り終えても、完了に戻さない", async () => {
+    const now = new Date();
+    const topic = await createClosedTopicWithResponses(2);
+    const { data: version } = await adminClient
+      .from("topic_analysis_versions")
+      .insert({
+        interview_topic_id: topic.id,
+        version: 1,
+        status: "running",
+        updated_at: new Date(
+          now.getTime() - (TOPIC_ANALYSIS_STALE_MINUTES + 1) * MINUTE_MS
+        ).toISOString(),
+      })
+      .select("id")
+      .single();
+    await prepareScheduledTopicReports(now, {
+      invalidateWebCache: vi.fn(async () => {}),
+    });
+
+    // 止まっていたはずの分析が、最後の保存まで進んだ
+    await expect(
+      updateVersionResult(version?.id ?? "", "遅れて届いた全体サマリ", {
+        step1_raw_topics: [],
+        step2_merged_topics: [],
+        step3_classifications: [],
+        opinions_count: 0,
+        sessions_count: 2,
+      })
+    ).rejects.toThrow("作成中ではなくなった");
+    expect((await loadVersions(topic.id))[0]).toMatchObject({
+      status: "failed",
+      summary_md: null,
+    });
+  });
+
+  it("クローズより後に完了した回答しか無い議題は、洗い出さない", async () => {
+    const { topic, config } = await createTopicWithConfig(
+      closedTopicColumns({
+        closed_at: new Date(Date.now() - 60 * MINUTE_MS).toISOString(),
+      })
+    );
+    await addResponses(config.id, 2, new Date());
+
+    const plan = await prepareScheduledTopicReports(new Date(), {
+      invalidateWebCache: vi.fn(async () => {}),
+    });
+
+    expect(plan.reportTopicIds).not.toContain(topic.id);
   });
 
   it("自動の再実行を使い切った議題は、洗い出さない", async () => {
