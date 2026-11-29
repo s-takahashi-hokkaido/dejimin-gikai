@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@dejimin-gikai/supabase";
 import type {
+  PlazaSitemapTopicRow,
   PlazaTopicDetailRow,
   PlazaTopicListRow,
 } from "../../shared/types/plaza-topic";
@@ -66,4 +67,42 @@ export async function findPublishedPlazaTopicById(
     throw new Error(`Failed to fetch plaza topic: ${error.message}`);
   }
   return data;
+}
+
+/** PostgREST が1回に返す行数の上限（既定の max-rows）。これを超える分はページを分けて読む */
+const SITEMAP_PAGE_SIZE = 1000;
+
+/**
+ * サイトマップに載せる議題（オープン中・クローズ済みで、取り下げていない）を、すべて引く
+ *
+ * 本文は読まない。作成者の写しが無い議題などを除く判定は、呼び出し側（`isPlazaSitemapTopic`）でも行う。
+ * クローズ済みの議題は増え続けるので、1000件ずつ ID の順に読む。
+ */
+export async function findPlazaTopicsForSitemap(): Promise<
+  PlazaSitemapTopicRow[]
+> {
+  const supabase = createAdminClient();
+  const rows: PlazaSitemapTopicRow[] = [];
+
+  for (let from = 0; ; from += SITEMAP_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("interview_topics")
+      .select(
+        "id, status, opened_at, closes_at, withdrawn_at, author_display_name, updated_at"
+      )
+      .in("status", PLAZA_VISIBLE_TOPIC_STATUSES)
+      .is("withdrawn_at", null)
+      .order("id")
+      .range(from, from + SITEMAP_PAGE_SIZE - 1);
+
+    if (error) {
+      throw new Error(
+        `Failed to list plaza topics for sitemap: ${error.message}`
+      );
+    }
+    rows.push(...data);
+    if (data.length < SITEMAP_PAGE_SIZE) {
+      return rows;
+    }
+  }
 }

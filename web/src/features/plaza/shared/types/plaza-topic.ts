@@ -90,3 +90,12 @@ export type PlazaTopicDetailRow = PlazaTopicAuthorSnapshot & {
   closed_at: string | null;
   withdrawn_at: string | null;
 };
+
+/** サイトマップのために interview_topics から読む1行（本文は読まない） */
+export type PlazaSitemapTopicRow = Pick<
+  PlazaTopicDetailRow,
+  "id" | "status" | "opened_at" | "closes_at" | "withdrawn_at"
+> &
+  Pick<PlazaTopicAuthorSnapshot, "author_display_name"> & {
+    updated_at: string;
+  };

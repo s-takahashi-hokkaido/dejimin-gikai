@@ -28,6 +28,8 @@ import { getReportWithMessages } from "./get-report-with-messages";
 const suffix = randomUUID().slice(0, 8);
 const HOUR_MS = 60 * 60 * 1000;
 const PLAZA_ON = { plazaEnabled: true };
+/** 広場を切り戻した（フラグをオフにした）ときを確かめるために渡す */
+const PLAZA_OFF = { plazaEnabled: false };
 const createdTopicIds: string[] = [];
 const createdBillIds: string[] = [];
 
@@ -179,7 +181,9 @@ describe("loadPublicReportById（/report/[reportId]）", () => {
   });
 
   it("広場の機能フラグがオフなら、公開した議題のレポートも出さない", async () => {
-    expect(await loadPublicReportById(reports.closedPublished)).toBeNull();
+    expect(
+      await loadPublicReportById(reports.closedPublished, PLAZA_OFF)
+    ).toBeNull();
   });
 
   it("議案の公開したレポートは、これまでどおり出す（フラグに関係しない）", async () => {

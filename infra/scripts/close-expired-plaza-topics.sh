@@ -16,7 +16,7 @@
 # 設計:   docs/20261112_2009_AIインタビュー広場_機能設計.md §6-4
 #
 # 機能フラグ（ADMIN_ENABLE_PLAZA）がオフの間は、admin が {"enabled":false} を返して何もしない。
-# 公開（実装タスク分割の P12）より前から cron を置いておいてよい。
+# 公開（実装タスク分割の P12）より前から cron を置いておけるようにしてある。
 #
 # 環境変数で上から変えられる（既定値は VPS の配置）:
 #   ADMIN_ENV_FILE  REVALIDATE_SECRET を読む env ファイル（既定 /srv/gikai/admin.env）
