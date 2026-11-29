@@ -6,6 +6,7 @@ import {
   canCreateTopic,
   canDeleteTopic,
   canEditTopic,
+  canRetryTopicReport,
   canViewTopic,
   canViewTopicResponses,
   isOwnTopic,
@@ -44,6 +45,17 @@ describe("canCreateTopic", () => {
 
   it("運営者は議題を出せない（K3）", () => {
     expect(canCreateTopic("admin")).toBe(false);
+  });
+});
+
+describe("canRetryTopicReport", () => {
+  it("運営者だけが、失敗したレポートを再実行できる", () => {
+    expect(canRetryTopicReport("admin")).toBe(true);
+  });
+
+  it("議員・出馬者は、自分の議題でも再実行できない", () => {
+    expect(canRetryTopicReport("legislator")).toBe(false);
+    expect(canRetryTopicReport("candidate")).toBe(false);
   });
 });
 

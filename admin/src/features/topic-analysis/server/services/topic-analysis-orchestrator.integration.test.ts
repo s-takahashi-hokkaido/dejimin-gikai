@@ -475,6 +475,11 @@ describe("論点分析パイプライン（結合）", () => {
       const second = await createClosedTopic();
 
       const a1 = await createVersion({ kind: "topic", id: first.topic.id });
+      // 議題ごとに、失敗以外のバージョンは1つまで（P9）。2つ目を作る前に1つ目を失敗にする
+      await adminClient
+        .from("topic_analysis_versions")
+        .update({ status: "failed" })
+        .eq("id", a1.id);
       const a2 = await createVersion({ kind: "topic", id: first.topic.id });
       const b1 = await createVersion({ kind: "topic", id: second.topic.id });
 

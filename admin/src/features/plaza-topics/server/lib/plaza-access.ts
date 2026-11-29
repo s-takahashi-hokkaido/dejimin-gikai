@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import {
   type AdminUser,
+  requireAdmin,
   requireRole,
 } from "@/features/auth/server/lib/auth-server";
 import { PLAZA_AUTHOR_ROLES } from "@/features/auth/shared/utils/role";
@@ -31,4 +32,16 @@ export async function requirePlazaAuthor(): Promise<AdminUser> {
     throw new Error("AIインタビュー広場は現在利用できません");
   }
   return requireRole(PLAZA_AUTHOR_ROLES);
+}
+
+/**
+ * Server Action の先頭で呼ぶ。運営者であることを要求する。無ければ throw
+ *
+ * 失敗したレポートの再実行に使う（機能設計 §5-2。議員・出馬者は、自分の議題でも再実行できない）。
+ */
+export async function requirePlazaOperator(): Promise<AdminUser> {
+  if (!env.plazaEnabled) {
+    throw new Error("AIインタビュー広場は現在利用できません");
+  }
+  return requireAdmin();
 }

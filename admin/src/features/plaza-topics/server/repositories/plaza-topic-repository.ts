@@ -9,6 +9,7 @@ import type {
   PlazaTopicSummaryRow,
 } from "../../shared/types/plaza-topic";
 import type {
+  TopicExpiredCloseRecord,
   TopicManualCloseRecord,
   TopicOpenRecord,
 } from "../../shared/utils/topic-lifecycle";
@@ -266,4 +267,77 @@ export async function closeOwnOpenTopic(
     });
   }
   return (data ?? []).length > 0;
+}
+
+/** オープン中の議題と、その自動クローズの期限（期限切れを探すため。1人1つなので件数は作成者の数まで） */
+export async function findOpenTopicDeadlines(): Promise<
+  { id: string; status: string; closes_at: string | null }[]
+> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .select("id, status, closes_at")
+    .eq("status", "open");
+
+  if (error) {
+    throw new Error(`Failed to fetch open interview topics: ${error.message}`, {
+      cause: error,
+    });
+  }
+  return data ?? [];
+}
+
+/**
+ * 期限切れの議題をクローズする（定期実行から。クローズしたら true）
+ *
+ * 実行者は人ではないので createAdminClient で書く（変更履歴には「直接操作」として、closed_reason: expired つきで残る）。
+ * 状態と期限も条件に入れる。作成者が同時にクローズした場合や、内部 API が続けて呼ばれた場合は、後の方が false になる。
+ */
+export async function closeExpiredTopic(
+  id: string,
+  record: TopicExpiredCloseRecord
+): Promise<boolean> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .update(record)
+    .eq("id", id)
+    .eq("status", "open")
+    .lte("closes_at", record.closed_at)
+    .select("id");
+
+  if (error) {
+    throw new Error(
+      `Failed to close expired interview topic: ${error.message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+  return (data ?? []).length > 0;
+}
+
+/**
+ * レポート（論点分析）を作る・作り直す必要があるクローズ済みの議題の ID（古いクローズ順）
+ *
+ * 作成中・完了のバージョンが無く、試した回数が maxAttempts 未満で、失敗したバージョンか
+ * クローズ時点で完了した回答がある議題（DB の関数 list_interview_topics_awaiting_report）。
+ * クローズ済みの議題は増え続けるので、全件を読まずに DB で絞る（PostgREST は1回に1000行まで）。
+ */
+export async function findTopicIdsAwaitingReport(
+  maxAttempts: number
+): Promise<string[]> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc(
+    "list_interview_topics_awaiting_report",
+    { p_max_attempts: maxAttempts }
+  );
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch interview topics awaiting report: ${error.message}`,
+      { cause: error }
+    );
+  }
+  return data ?? [];
 }

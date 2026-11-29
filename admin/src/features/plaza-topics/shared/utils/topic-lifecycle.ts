@@ -176,7 +176,7 @@ export type TopicManualCloseRecord = {
   closed_reason: "manual";
 };
 
-/** 作成者がクローズするときに議題に書き込む値を作る（期限切れの自動クローズは P9） */
+/** 作成者がクローズするときに議題に書き込む値を作る（期限切れの自動クローズは buildTopicExpiredCloseRecord） */
 export function buildTopicManualCloseRecord(
   closedAt: Date
 ): TopicManualCloseRecord {
@@ -184,5 +184,44 @@ export function buildTopicManualCloseRecord(
     status: "closed",
     closed_at: closedAt.toISOString(),
     closed_reason: "manual",
+  };
+}
+
+/**
+ * 期限切れで自動クローズする議題か（オープン中で、期限 closes_at を過ぎている。設計思想 2-10）
+ *
+ * 期限ちょうども期限切れとする（DB の CHECK 制約 interview_topics_expired_after_deadline は closed_at >= closes_at）。
+ */
+export function isTopicExpired(
+  topic: { status: string; closesAt: string | null },
+  now: Date
+): boolean {
+  if (topic.status !== "open" || topic.closesAt === null) {
+    return false;
+  }
+  return Date.parse(topic.closesAt) <= now.getTime();
+}
+
+/** 期限切れで自動クローズするときに議題に書き込む値 */
+export type TopicExpiredCloseRecord = {
+  status: "closed";
+  closed_at: string;
+  closed_reason: "expired";
+};
+
+/**
+ * 期限切れで自動クローズするときに議題に書き込む値を作る
+ *
+ * クローズの日時は、期限ではなく実際にクローズした時刻にする。期限から定期実行（毎日）までの間も
+ * 議題はオープンのままで回答を受け付けているので、その間に完了した回答もレポートに含めるため
+ * （分析の対象は completed_at <= closed_at。機能設計 §6-1）。
+ */
+export function buildTopicExpiredCloseRecord(
+  closedAt: Date
+): TopicExpiredCloseRecord {
+  return {
+    status: "closed",
+    closed_at: closedAt.toISOString(),
+    closed_reason: "expired",
   };
 }

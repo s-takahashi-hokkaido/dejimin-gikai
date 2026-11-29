@@ -92,7 +92,7 @@ function TopicGroups({
  *
  * 議員・出馬者には「自分の議題」と「ほかの人の議題（オープン中・クローズ済み）」を分けて出す。
  * 運営者は議題を出さないので「全員の議題」だけを、下書きも含めて出す。
- * どちらも状態別・更新の新しい順に整理する（K5。来訪者向けの web と違い、ランダムにしない）。
+ * どちらも状態別・新しい順（クローズ済みはクローズの新しい順）に整理する（K5。来訪者向けの web と違い、ランダムにしない）。
  */
 export async function TopicListPage({ actor }: { actor: TopicActor }) {
   const sections = await loadTopicListSections(actor);

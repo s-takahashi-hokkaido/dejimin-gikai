@@ -25,25 +25,39 @@ export type TopicListSections = {
   others: TopicGroup[];
 };
 
-/** 更新の新しい順。同時刻は ID 順にして、開き直しても順序が変わらないようにする */
-function compareByUpdatedAtDesc(
-  a: PlazaTopicSummary,
-  b: PlazaTopicSummary
-): number {
-  const diff = Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+/**
+ * 並べるときに使う日時
+ *
+ * クローズ済みはクローズした日時（レポートが出た順に見られるように。K5）。それ以外は更新日時。
+ * クローズ済みの更新日時は、取り下げ（P11）などで後から変わりうるので使わない。
+ */
+function sortTime(topic: PlazaTopicSummary): number {
+  if (topic.status === "closed" && topic.closedAt) {
+    return Date.parse(topic.closedAt);
+  }
+  return Date.parse(topic.updatedAt);
+}
+
+/** 新しい順。同時刻は ID 順にして、開き直しても順序が変わらないようにする */
+function compareByNewest(a: PlazaTopicSummary, b: PlazaTopicSummary): number {
+  const diff = sortTime(b) - sortTime(a);
   if (diff !== 0) {
     return diff;
   }
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-/** 状態別に分け、それぞれを更新の新しい順に並べる。議題が無い状態は省く */
+/**
+ * 状態別に分け、それぞれを新しい順に並べる。議題が無い状態は省く
+ *
+ * オープン中・下書きは更新の新しい順、クローズ済みはクローズの新しい順。
+ */
 export function groupTopicsByStatus(topics: PlazaTopicSummary[]): TopicGroup[] {
   return TOPIC_LIST_STATUS_ORDER.map((status) => ({
     status,
     topics: topics
       .filter((topic) => topic.status === status)
-      .sort(compareByUpdatedAtDesc),
+      .sort(compareByNewest),
   })).filter((group) => group.topics.length > 0);
 }
 

@@ -23,15 +23,21 @@ import {
   TOPIC_NOT_CLOSED_MESSAGE,
 } from "../../shared/utils/topic-analysis-cutoff";
 import {
+  decideTopicAnalysisStart,
+  type TopicAnalysisStartMode,
+} from "../../shared/utils/topic-analysis-start";
+import {
   type CompletedInterviewReport,
   countCompletedInterviewSessions,
   createClassifications,
   createTopics,
+  createTopicVersionUnlessActive,
   createVersion,
   fetchCompletedInterviewReports,
   fetchInterviewSubject,
   findInterviewTopicForAnalysis,
   findVersionById,
+  findVersionStatusesBySubject,
   loadPhaseData,
   savePhaseData,
   updateVersionResult,
@@ -71,7 +77,13 @@ export type TopicAnalysisStart =
   /** クローズ時点で完了したインタビューが0件。分析しない（「回答なし」と表示する。機能設計 §6-1） */
   | { status: "no_responses" }
   /** バージョンを作った。続けてパイプライン（フェーズ1から）を実行する */
-  | { status: "created"; versionId: string };
+  | { status: "created"; versionId: string }
+  /** 作成中のバージョンがある。二重に走らせない */
+  | { status: "in_progress" }
+  /** 完了したバージョンがある。作り直さない（設計思想 2-5） */
+  | { status: "already_completed" }
+  /** 自動で試す回数（K9）を使い切った。運営者の再実行を待つ */
+  | { status: "attempts_exhausted" };
 
 /** 議題を読み、分析に含める回答の締め切り（クローズ日時）を返す。クローズしていなければ例外 */
 async function loadClosedTopic(topicId: string) {
@@ -87,16 +99,27 @@ async function loadClosedTopic(topicId: string) {
 }
 
 /**
- * 議題の論点分析のバージョンを作る（クローズからの起動は P9 で、ここを呼ぶ）
+ * 議題の論点分析のバージョンを作る（クローズ・自動の再実行・運営者の再実行から呼ぶ。P9）
  *
- * - クローズしていない議題は例外にする（オープン中に分析しない。設計思想 2-5）
+ * - クローズしていない議題は例外にする（オープン中に分析しない。設計思想 2-5。DB のトリガーでも止める）
+ * - 作成中・完了のバージョンがあれば作らない（二重に走らせない・作り直さない。DB の部分ユニークインデックスでも止める）
+ * - `mode: "auto"` では、試した回数が上限（K9: 最初の1回と自動の再実行2回）に達していたら作らない
  * - クローズ時点で完了したインタビューが0件なら、バージョンを作らずに `no_responses` を返す
  */
 export async function createTopicAnalysisVersion(
-  topicId: string
+  topicId: string,
+  { mode = "auto" }: { mode?: TopicAnalysisStartMode } = {}
 ): Promise<TopicAnalysisStart> {
   const subject: InterviewSubjectRef = { kind: "topic", id: topicId };
   const { cutoff } = await loadClosedTopic(topicId);
+
+  const decision = decideTopicAnalysisStart(
+    await findVersionStatusesBySubject(subject),
+    mode
+  );
+  if (decision !== "start") {
+    return { status: decision };
+  }
 
   const completedCount = await countCompletedInterviewSessions(subject, {
     completedBefore: cutoff,
@@ -105,13 +128,17 @@ export async function createTopicAnalysisVersion(
     return { status: "no_responses" };
   }
 
-  const version = await createVersion(subject);
+  const version = await createTopicVersionUnlessActive(topicId);
+  if (!version) {
+    // 確かめてから作るまでの間に、別の経路が先に作った
+    return { status: "in_progress" };
+  }
   return { status: "created", versionId: version.id };
 }
 
 /** 同期実行の結果 */
 export type TopicAnalysisRunResult =
-  | { status: "no_responses" }
+  | Exclude<TopicAnalysisStart, { status: "created" }>
   | { status: "completed"; versionId: string };
 
 /**
@@ -124,7 +151,7 @@ export async function runTopicAnalysis(
   let versionId: string;
   if (subject.kind === "topic") {
     const start = await createTopicAnalysisVersion(subject.id);
-    if (start.status === "no_responses") {
+    if (start.status !== "created") {
       return start;
     }
     versionId = start.versionId;

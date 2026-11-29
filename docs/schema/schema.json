@@ -4033,6 +4033,15 @@
             "interview_topic_id",
             "version"
           ]
+        },
+        {
+          "name": "topic_analysis_versions_one_active_per_interview_topic",
+          "def": "CREATE UNIQUE INDEX topic_analysis_versions_one_active_per_interview_topic ON public.topic_analysis_versions USING btree (interview_topic_id) WHERE ((interview_topic_id IS NOT NULL) AND (status \u003c\u003e 'failed'::text))",
+          "table": "public.topic_analysis_versions",
+          "columns": [
+            "interview_topic_id"
+          ],
+          "comment": "議題の論点分析は、失敗したもの以外は議題ごとに1つまで（作成中・完了の版があれば次の版を作れない）"
         }
       ],
       "constraints": [
@@ -4120,6 +4129,10 @@
         {
           "name": "set_topic_analysis_versions_updated_at",
           "def": "CREATE TRIGGER set_topic_analysis_versions_updated_at BEFORE UPDATE ON public.topic_analysis_versions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column()"
+        },
+        {
+          "name": "topic_analysis_versions_guard_subject",
+          "def": "CREATE TRIGGER topic_analysis_versions_guard_subject BEFORE INSERT OR UPDATE OF interview_topic_id ON public.topic_analysis_versions FOR EACH ROW EXECUTE FUNCTION guard_topic_analysis_version_subject()"
         }
       ]
     },
@@ -5938,6 +5951,18 @@
       "name": "public.list_open_plaza_topics",
       "return_type": "record",
       "arguments": "p_seed text, p_opened_before timestamp with time zone, p_keyword text DEFAULT NULL::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guard_topic_analysis_version_subject",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.list_interview_topics_awaiting_report",
+      "return_type": "uuid",
+      "arguments": "p_max_attempts integer",
       "type": "FUNCTION"
     }
   ],

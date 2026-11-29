@@ -20,6 +20,25 @@ export function isPublicAuthPath(pathname: string): boolean {
   return PUBLIC_AUTH_PATHS.includes(pathname);
 }
 
+/** 論点分析の内部フェーズ API（admin が自分自身を呼ぶ） */
+const TOPIC_ANALYSIS_PHASES_PREFIX = "/api/topic-analysis/phases/";
+
+/** AIインタビュー広場の定期実行（VPS の cron が呼ぶ。P9） */
+export const PLAZA_CLOSE_EXPIRED_PATH = "/api/plaza-topics/close-expired";
+
+/**
+ * セッションを持たずに Bearer（REVALIDATE_SECRET）で呼ばれる内部 API かどうか
+ *
+ * middleware はログインを求めずに通し、ルートの側で verifyInternalAuth により検証する。
+ * 広く通しすぎないよう、定期実行の API は完全一致で判定する。
+ */
+export function isInternalApiPath(pathname: string): boolean {
+  return (
+    pathname.startsWith(TOPIC_ANALYSIS_PHASES_PREFIX) ||
+    pathname === PLAZA_CLOSE_EXPIRED_PATH
+  );
+}
+
 /**
  * 招待メール・パスワード再設定メールのリンク先（GoTrue の redirect_to）を作る
  *

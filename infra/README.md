@@ -119,7 +119,7 @@ chmod 600 /srv/gikai/admin.env
 | `ADMIN_URL` | ○ | ✕ | 未設定だと `http://localhost:3001` になる |
 | `ADMIN_INTERNAL_URL` | ✕ | ○ | `http://127.0.0.1:3003`。トピック分析が admin 自身を呼ぶ時の宛先（PR #56）。未設定だと `NEXT_PUBLIC_APP_URL` に送り、Basic 認証で 401 になる |
 | `WEB_INTERNAL_URL` | ✕ | ○ | `http://127.0.0.1:3004`。admin → web の `/api/revalidate` の宛先（PR #51）。未設定だと `NEXT_PUBLIC_WEB_URL` に送り、web に Basic 認証をかけている間は 401 になる（2026-10-10 に外したが、かけ直した時のために設定しておく） |
-| `REVALIDATE_SECRET` | ○ | ○ | 両方に同じ値 |
+| `REVALIDATE_SECRET` | ○ | ○ | 両方に同じ値。admin.env の値は、AIインタビュー広場の cron（`scripts/close-expired-plaza-topics.sh`）も読む |
 | `OPENAI_API_KEY` | ○ | ○ | コードには現れない。AI SDK が `process.env` から直接読む |
 | `AI_GLOBAL_DAILY_COST_LIMIT_USD` / `CHAT_DAILY_COST_LIMIT_USD` / `INTERVIEW_DAILY_COST_LIMIT_USD` | ○ | ✕ | 未設定なら 5 / 0.5 / 0.5 |
 | `PORT` / `HOSTNAME` | ○ | ○ | standalone の `server.js` が読む。web 3004 / admin 3003、`127.0.0.1` |

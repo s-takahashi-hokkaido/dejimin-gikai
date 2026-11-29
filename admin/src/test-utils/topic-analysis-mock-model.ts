@@ -33,7 +33,15 @@ export type TopicAnalysisMockOptions = {
   topicSummary?: Record<string, unknown>;
   /** 議案の全体サマリの答え */
   billSummary?: string;
+  /**
+   * 議題の全体サマリを、最初のこの回数だけ2節の欠けた答えにする（その分析は失敗する）。
+   * 失敗した後の自動の再実行のテストに使う
+   */
+  failTopicSummaryTimes?: number;
 };
+
+/** 2節（一致している点・割れている点）が欠けた、議題の全体サマリの答え */
+const INVALID_TOPIC_SUMMARY = { overview: "全体像だけを書いた答え。" };
 
 export const DEFAULT_TOPIC_SUMMARY = {
   overview: "通学路の除雪と、除雪の費用について声が寄せられた。",
@@ -148,12 +156,16 @@ function answer(
 export function createTopicAnalysisMockModel(
   options: TopicAnalysisMockOptions = {}
 ): MockLanguageModelV3 {
+  let failuresLeft = options.failTopicSummaryTimes ?? 0;
   return new MockLanguageModelV3({
     doGenerate: async (callOptions) => {
       const step = stepOf(callOptions);
-      const text = JSON.stringify(
-        answer(step, promptTextOf(callOptions), options)
-      );
+      let result = answer(step, promptTextOf(callOptions), options);
+      if (step === "topic_summary" && failuresLeft > 0) {
+        failuresLeft -= 1;
+        result = INVALID_TOPIC_SUMMARY;
+      }
+      const text = JSON.stringify(result);
       return {
         content: [{ type: "text" as const, text }],
         finishReason: FINISH,

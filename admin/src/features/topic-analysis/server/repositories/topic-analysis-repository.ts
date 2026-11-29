@@ -24,10 +24,11 @@ function subjectColumns(subject: InterviewSubjectRef): {
     : { bill_id: null, interview_topic_id: subject.id };
 }
 
-/**
- * 新しいバージョンを作成する（version番号は対象ごとに自動インクリメント）
- */
-export async function createVersion(subject: InterviewSubjectRef) {
+/** ユニーク制約の違反（PostgreSQL の SQLSTATE） */
+const UNIQUE_VIOLATION = "23505";
+
+/** 新しいバージョンの行を入れる（version番号は対象ごとに自動インクリメント）。エラーはそのまま返す */
+async function insertNextVersion(subject: InterviewSubjectRef) {
   const supabase = createAdminClient();
 
   // 現在の最大バージョン番号を取得（議案・議題それぞれで採番する。ユニーク制約も対象ごと）
@@ -41,7 +42,7 @@ export async function createVersion(subject: InterviewSubjectRef) {
   const nextVersion =
     existing && existing.length > 0 ? existing[0].version + 1 : 1;
 
-  const { data, error } = await supabase
+  return supabase
     .from("topic_analysis_versions")
     .insert({
       ...subjectColumns(subject),
@@ -50,10 +51,43 @@ export async function createVersion(subject: InterviewSubjectRef) {
     })
     .select()
     .single();
+}
+
+/**
+ * 新しいバージョンを作成する（version番号は対象ごとに自動インクリメント）
+ */
+export async function createVersion(subject: InterviewSubjectRef) {
+  const { data, error } = await insertNextVersion(subject);
 
   if (error) {
     throw new Error(
       `Failed to create topic analysis version: ${error.message}`
+    );
+  }
+
+  return data;
+}
+
+/**
+ * 議題の新しいバージョンを作る。作成中・完了のバージョンがすでにあれば作らずに null を返す
+ *
+ * 呼ぶ前に decideTopicAnalysisStart で確かめるが、同時に呼ばれた場合（クローズの直後に定期実行が回るなど）は
+ * DB の部分ユニークインデックス topic_analysis_versions_one_active_per_interview_topic が後の方を止める。
+ * 番号の採番が重なったとき（ユニーク制約 (interview_topic_id, version)）も、先に作った方がいるので同じく null にする。
+ */
+export async function createTopicVersionUnlessActive(topicId: string) {
+  const { data, error } = await insertNextVersion({
+    kind: "topic",
+    id: topicId,
+  });
+
+  if (error?.code === UNIQUE_VIOLATION) {
+    return null;
+  }
+  if (error) {
+    throw new Error(
+      `Failed to create topic analysis version: ${error.message}`,
+      { cause: error }
     );
   }
 
@@ -113,7 +147,10 @@ export async function updateVersionStep(
 }
 
 /**
- * バージョンの解析結果を保存する
+ * バージョンの解析結果を保存し、完了にする
+ *
+ * 作成中（pending・running）のバージョンだけを完了にする。進まなくなったとみなして定期実行が失敗にした
+ * バージョン（P9）が、後から走り終えても完了に戻らないようにするため（その間に作り直しが始まっていることがある）。
  */
 export async function updateVersionResult(
   versionId: string,
@@ -122,7 +159,7 @@ export async function updateVersionResult(
 ) {
   const supabase = createAdminClient();
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("topic_analysis_versions")
     .update({
       summary_md: summaryMd,
@@ -131,10 +168,17 @@ export async function updateVersionResult(
       completed_at: new Date().toISOString(),
       current_step: null,
     })
-    .eq("id", versionId);
+    .eq("id", versionId)
+    .in("status", ["pending", "running"])
+    .select("id");
 
   if (error) {
     throw new Error(`Failed to update version result: ${error.message}`);
+  }
+  if ((data ?? []).length === 0) {
+    throw new Error(
+      "解析の途中でバージョンが作成中ではなくなったため、結果を保存しませんでした"
+    );
   }
 }
 
@@ -196,6 +240,82 @@ export async function findVersionsBySubject(subject: InterviewSubjectRef) {
   }
 
   return data;
+}
+
+/**
+ * 対象のバージョンの状態だけを、新しい順に取得する（分析を始めてよいかの判定とレポートの状態に使う）
+ */
+export async function findVersionStatusesBySubject(
+  subject: InterviewSubjectRef
+) {
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("topic_analysis_versions")
+    .select("id, version, status, error_message, updated_at, completed_at")
+    .eq(subjectColumn(subject), subject.id)
+    .order("version", { ascending: false });
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch topic analysis versions: ${error.message}`
+    );
+  }
+
+  return data;
+}
+
+/** 議題の分析で、作成中（pending・running）のバージョンをすべて取得する（止まったものを探すため） */
+export async function findActiveTopicVersions() {
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("topic_analysis_versions")
+    .select("id, interview_topic_id, status, updated_at")
+    .not("interview_topic_id", "is", null)
+    .in("status", ["pending", "running"]);
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch active topic analysis versions: ${error.message}`
+    );
+  }
+
+  return data;
+}
+
+/**
+ * 作成中のまま進まなくなったバージョンを失敗にする。失敗にしたら true
+ *
+ * 確かめてから書くまでの間に進んだ（更新された・完了した）バージョンは、条件に合わなくなるので書き換えない。
+ *
+ * @param updatedBefore この日時より後に更新されていないものだけを失敗にする
+ */
+export async function failStaleVersion(
+  versionId: string,
+  updatedBefore: string,
+  errorMessage: string
+): Promise<boolean> {
+  const supabase = createAdminClient();
+
+  const { data, error } = await supabase
+    .from("topic_analysis_versions")
+    .update({
+      status: "failed",
+      error_message: errorMessage,
+      completed_at: new Date().toISOString(),
+      current_step: null,
+    })
+    .eq("id", versionId)
+    .in("status", ["pending", "running"])
+    .lte("updated_at", updatedBefore)
+    .select("id");
+
+  if (error) {
+    throw new Error(`Failed to fail stale version: ${error.message}`);
+  }
+
+  return (data ?? []).length > 0;
 }
 
 /**

@@ -1754,6 +1754,10 @@ export type Database = {
       };
       hook_before_user_created: { Args: { event: Json }; Returns: Json };
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      list_interview_topics_awaiting_report: {
+        Args: { p_max_attempts: number };
+        Returns: string[];
+      };
       list_open_plaza_topics: {
         Args: {
           p_keyword?: string;

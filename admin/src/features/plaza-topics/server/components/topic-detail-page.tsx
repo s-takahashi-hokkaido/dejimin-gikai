@@ -24,6 +24,7 @@ import {
 import {
   canDeleteTopic,
   canEditTopic,
+  canRetryTopicReport,
   isOwnTopic,
   type TopicActor,
   validateTopicAuthor,
@@ -31,7 +32,9 @@ import {
 import { loadViewableTopic } from "../loaders/load-plaza-topics";
 import { loadTopicInterviewConfigSummary } from "../loaders/load-topic-interview-config-summary";
 import { loadHasOpenTopic } from "../loaders/load-topic-open-context";
+import { loadTopicReport } from "../loaders/load-topic-report";
 import { loadTopicResponsesCount } from "../loaders/load-topic-responses";
+import { TopicReportSection } from "./topic-report-section";
 
 /** 議題の詳細。見てはいけない議題（ほかの人の下書き）は、無い議題と同じく 404 にする */
 export async function TopicDetailPage({
@@ -46,9 +49,10 @@ export async function TopicDetailPage({
     notFound();
   }
 
-  const [interviewConfig, responsesCount] = await Promise.all([
+  const [interviewConfig, responsesCount, report] = await Promise.all([
     loadTopicInterviewConfigSummary(topic.id),
     loadTopicResponsesCount(actor, topic),
+    loadTopicReport(topic),
   ]);
   const responseState = {
     hasResponses: interviewConfig?.hasResponses ?? false,
@@ -141,6 +145,15 @@ export async function TopicDetailPage({
           </div>
         ))}
       </dl>
+
+      {report && (
+        <TopicReportSection
+          topicId={topic.id}
+          title={topic.title}
+          view={report}
+          canRetry={canRetryTopicReport(actor.role)}
+        />
+      )}
 
       <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
         <div className="min-w-0">
