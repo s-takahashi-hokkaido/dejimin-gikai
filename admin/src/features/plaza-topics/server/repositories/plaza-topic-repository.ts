@@ -9,6 +9,7 @@ import type {
   PlazaTopicSummaryRow,
 } from "../../shared/types/plaza-topic";
 import type {
+  TopicExpiredCloseRecord,
   TopicManualCloseRecord,
   TopicOpenRecord,
 } from "../../shared/utils/topic-lifecycle";
@@ -266,4 +267,82 @@ export async function closeOwnOpenTopic(
     });
   }
   return (data ?? []).length > 0;
+}
+
+/** オープン中の議題と、その自動クローズの期限（期限切れを探すため。1人1つなので件数は作成者の数まで） */
+export async function findOpenTopicDeadlines(): Promise<
+  { id: string; status: string; closes_at: string | null }[]
+> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .select("id, status, closes_at")
+    .eq("status", "open");
+
+  if (error) {
+    throw new Error(`Failed to fetch open interview topics: ${error.message}`, {
+      cause: error,
+    });
+  }
+  return data ?? [];
+}
+
+/**
+ * 期限切れの議題をクローズする（定期実行から。クローズしたら true）
+ *
+ * 実行者は人ではないので createAdminClient で書く（変更履歴には「直接操作」として、closed_reason: expired つきで残る）。
+ * 状態と期限も条件に入れる。作成者が同時にクローズした場合や、内部 API が続けて呼ばれた場合は、後の方が false になる。
+ */
+export async function closeExpiredTopic(
+  id: string,
+  record: TopicExpiredCloseRecord
+): Promise<boolean> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .update(record)
+    .eq("id", id)
+    .eq("status", "open")
+    .lte("closes_at", record.closed_at)
+    .select("id");
+
+  if (error) {
+    throw new Error(
+      `Failed to close expired interview topic: ${error.message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+  return (data ?? []).length > 0;
+}
+
+/** クローズ済みの議題と、その論点分析のバージョンの状態（レポートを作り損ねた議題を拾い直すため） */
+export async function findClosedTopicsWithReportVersions(): Promise<
+  {
+    id: string;
+    closedAt: string | null;
+    versions: { id: string; status: string }[];
+  }[]
+> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .select("id, closed_at, versions:topic_analysis_versions(id, status)")
+    .eq("status", "closed")
+    .order("closed_at", { ascending: true });
+
+  if (error) {
+    throw new Error(
+      `Failed to fetch closed interview topics: ${error.message}`,
+      {
+        cause: error,
+      }
+    );
+  }
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    closedAt: row.closed_at,
+    versions: row.versions,
+  }));
 }

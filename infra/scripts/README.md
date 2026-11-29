@@ -7,9 +7,20 @@
 |---|---|---|
 | `backup.sh` | 毎日 3:00 | `/srv/backups/<YYYYMMDD>/` に `migrations.txt` / `data.sql` / `storage.tar` を取り、14日より古いディレクトリを消す |
 | `delete-expired-chat-logs.sh` | 毎日 3:30 | 保存期間（90日）を過ぎた AI チャットの会話ログを消す（`public.delete_expired_chat_logs()`） |
+| `close-expired-plaza-topics.sh` | 毎日 4:00 | AIインタビュー広場で、オープンから30日を過ぎた議題をクローズし、レポート（論点分析）の作成を始める（admin の内部 API `POST /api/plaza-topics/close-expired`） |
 
-どちらも `/srv/supabase/compose.yml` の compose に対して `docker compose exec` する。置き場所を変える時は
+`backup.sh` と `delete-expired-chat-logs.sh` は `/srv/supabase/compose.yml` の compose に対して `docker compose exec` する。置き場所を変える時は
 環境変数 `SUPABASE_DIR` で渡す（手元で試す時にも使える）。
+
+`close-expired-plaza-topics.sh` は DB を直接触らず、admin（`http://127.0.0.1:3003`）を `REVALIDATE_SECRET` の Bearer トークンで呼ぶ。
+トークンは `/srv/gikai/admin.env` から読む（cron を動かす `ubuntu` が読めること。`admin.env` は `ubuntu` 所有の 600）。
+ホストの nginx を通さないので、公開前の Basic 認証には当たらない。宛先と env ファイルは `ADMIN_URL`・`ADMIN_ENV_FILE` で変えられる。
+
+- admin の機能フラグ（`ADMIN_ENABLE_PLAZA`）がオフの間は `{"enabled":false}` が返り、何もしない。公開前から置いておいてよい
+- 応答の `closedTopicIds` が期限切れでクローズした議題、`reportTopicIds` がレポートの作成を始めた（作り直す）議題、
+  `staleVersionIds` が作成中のまま2時間以上進まなかったため失敗にした分析
+- 分析そのものは admin が応答を返した後に1件ずつ走らせる。進み具合は `journalctl -u gikai-admin | grep TopicReport`
+- 続けて2回呼んでも、同じ議題のクローズとレポートの作成は1回だけ（DB の制約でも止めている）
 
 ## 置き方
 
@@ -28,12 +39,13 @@ sudo install -o root -g root -m 644 /srv/supabase/cron/gikai /etc/cron.d/gikai
 # 手で1回流して確かめる（cron を待たない）
 /srv/supabase/scripts/backup.sh
 /srv/supabase/scripts/delete-expired-chat-logs.sh
+/srv/supabase/scripts/close-expired-plaza-topics.sh   # 公開前は「応答: {"enabled":false}」
 ls -la /srv/backups/"$(date +%Y%m%d)"
 ```
 
 - スクリプトを動かすユーザーは `docker` グループに入っていること（手順5 の `usermod -aG docker ubuntu`）
-- cron から動かした分のログは syslog（journald）に入る: `journalctl -t gikai-backup -n 50`
-- どちらも `set -Eeuo pipefail` で、失敗すると `ERROR:` の行を出して 0 以外の終了コードで終わる
+- cron から動かした分のログは syslog（journald）に入る: `journalctl -t gikai-backup -n 50`（広場は `-t gikai-plaza`）
+- どれも `set -Eeuo pipefail` で、失敗すると `ERROR:` の行を出して 0 以外の終了コードで終わる
 - `backup.sh` は毎回 `pg_dump: warning: there are circular foreign-key constraints`（`prompts` と
   `prompt_versions`）を出す。**これは正常**。復元は `set session_replication_role = replica;` を付けて流すので問題にならない（下記）
 

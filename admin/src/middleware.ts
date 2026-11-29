@@ -1,7 +1,10 @@
 import { createUnauthorizedResponse } from "@dejimin-gikai/shared/auth/basic-auth";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { isPublicAuthPath } from "@/features/auth/shared/utils/auth-paths";
+import {
+  isInternalApiPath,
+  isPublicAuthPath,
+} from "@/features/auth/shared/utils/auth-paths";
 import {
   getAdminBasicAuthConfig,
   isHtmlNavigation,
@@ -33,10 +36,10 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // トピック分析の内部フェーズAPIは、サーバー間でBearer(REVALIDATE_SECRET)を
-  // 使って自分自身を呼ぶためセッションCookieを持たない。
+  // 内部 API（トピック分析のフェーズ、AIインタビュー広場の定期実行）は、
+  // サーバー間で Bearer(REVALIDATE_SECRET) を使って呼ぶためセッションCookieを持たない。
   // ルート側で verifyInternalAuth による検証を行うので、ここでは素通しする。
-  if (request.nextUrl.pathname.startsWith("/api/topic-analysis/phases/")) {
+  if (isInternalApiPath(request.nextUrl.pathname)) {
     return supabaseResponse;
   }
 

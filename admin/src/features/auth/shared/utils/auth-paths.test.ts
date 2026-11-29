@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildUpdatePasswordUrl, isPublicAuthPath } from "./auth-paths";
+import {
+  buildUpdatePasswordUrl,
+  isInternalApiPath,
+  isPublicAuthPath,
+} from "./auth-paths";
 
 describe("isPublicAuthPath", () => {
   it.each([
@@ -19,6 +23,27 @@ describe("isPublicAuthPath", () => {
     "/reset-passwords",
   ])("%s はログインを求める", (path) => {
     expect(isPublicAuthPath(path)).toBe(false);
+  });
+});
+
+describe("isInternalApiPath", () => {
+  it.each([
+    "/api/topic-analysis/phases/phase1",
+    "/api/topic-analysis/phases/phase3",
+    "/api/plaza-topics/close-expired",
+  ])("%s はログイン無しで通す（ルートで Bearer を検証する）", (path) => {
+    expect(isInternalApiPath(path)).toBe(true);
+  });
+
+  it.each([
+    "/api/topic-analysis/run",
+    "/api/topic-analysis/status",
+    "/api/plaza-topics",
+    "/api/plaza-topics/close-expired/x",
+    "/api/plaza-topics/close-expired-all",
+    "/plaza-topics",
+  ])("%s はログインを求める", (path) => {
+    expect(isInternalApiPath(path)).toBe(false);
   });
 });
 

@@ -46,6 +46,15 @@ export function canCreateTopic(role: AdminRole): boolean {
   return isAllowedRole(role, PLAZA_AUTHOR_ROLES);
 }
 
+/**
+ * 失敗したレポートの生成を再実行できるか（運営者だけ。機能設計 §5-2）
+ *
+ * 作成者（議員・出馬者）は、自分の議題でも再実行できない。レポートを作り直す経路を作成者に開かないため（設計思想 2-5）。
+ */
+export function canRetryTopicReport(role: AdminRole): boolean {
+  return role === "admin";
+}
+
 /** 自分の議題か。作成者のアカウントが削除された議題は、誰の議題でもない */
 export function isOwnTopic(
   actor: TopicActor,

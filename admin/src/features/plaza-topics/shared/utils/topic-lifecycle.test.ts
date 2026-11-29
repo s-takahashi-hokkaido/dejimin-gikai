@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { TopicAuthor, TopicStatus } from "../types/plaza-topic";
 import {
+  buildTopicExpiredCloseRecord,
   buildTopicManualCloseRecord,
   buildTopicOpenRecord,
   canTransitionTopicStatus,
   computeTopicClosesAt,
+  isTopicExpired,
   requiresTopicBody,
   TOPIC_AUTO_CLOSE_DAYS,
   type TopicOpenContext,
@@ -321,6 +323,57 @@ describe("buildTopicManualCloseRecord", () => {
       status: "closed",
       closed_at: "2026-12-01T00:00:00.000Z",
       closed_reason: "manual",
+    });
+  });
+});
+
+describe("isTopicExpired", () => {
+  const openedAt = new Date("2026-11-01T05:00:00.000Z");
+  const closesAt = computeTopicClosesAt(openedAt);
+  const open = { status: "open", closesAt: closesAt.toISOString() };
+
+  it("オープンから30日たったら期限切れ（期限ちょうどを含む）", () => {
+    expect(isTopicExpired(open, closesAt)).toBe(true);
+    expect(isTopicExpired(open, new Date(closesAt.getTime() + 1))).toBe(true);
+  });
+
+  it("期限の前は期限切れではない", () => {
+    expect(isTopicExpired(open, new Date(closesAt.getTime() - 1))).toBe(false);
+    expect(
+      isTopicExpired(
+        open,
+        new Date(openedAt.getTime() + 29 * 24 * 60 * 60 * 1000)
+      )
+    ).toBe(false);
+  });
+
+  it.each([
+    "draft",
+    "closed",
+  ])("%s の議題は、期限を過ぎていても対象にしない", (status) => {
+    expect(
+      isTopicExpired(
+        { status, closesAt: closesAt.toISOString() },
+        new Date(closesAt.getTime() + 1)
+      )
+    ).toBe(false);
+  });
+
+  it("期限の無い議題は対象にしない", () => {
+    expect(isTopicExpired({ status: "open", closesAt: null }, closesAt)).toBe(
+      false
+    );
+  });
+});
+
+describe("buildTopicExpiredCloseRecord", () => {
+  it("期限切れのクローズとして、実際にクローズした時刻と理由を持つ", () => {
+    expect(
+      buildTopicExpiredCloseRecord(new Date("2026-12-02T19:00:00.000Z"))
+    ).toEqual({
+      status: "closed",
+      closed_at: "2026-12-02T19:00:00.000Z",
+      closed_reason: "expired",
     });
   });
 });

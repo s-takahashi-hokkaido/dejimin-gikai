@@ -11,6 +11,15 @@ import { describe, expect, it } from "vitest";
  */
 const ACTIONS_DIR = __dirname;
 
+/**
+ * 運営者だけが使う Action（議員・出馬者は、自分の議題でも使えない）
+ *
+ * レポートの再実行を作成者に開くと、不利なレポートを作り直す経路になる（設計思想 2-5）。
+ */
+const OPERATOR_ACTIONS: ReadonlySet<string> = new Set([
+  "retry-topic-report.ts",
+]);
+
 /** export した Server Action の本体で、最初に await している式 */
 function firstAwaitedCall(source: string): string | null {
   const body = source.slice(source.indexOf("export async function"));
@@ -36,9 +45,24 @@ describe("議題の Server Action のガード", () => {
     expect(source.startsWith('"use server";')).toBe(true);
   });
 
-  it.each(actions)("$name は、ほかの処理より先に requirePlazaAuthor を待つ", ({
+  it.each(
+    actions.filter(({ name }) => !OPERATOR_ACTIONS.has(name))
+  )("$name は、ほかの処理より先に requirePlazaAuthor を待つ", ({ source }) => {
+    expect(firstAwaitedCall(source)).toBe("requirePlazaAuthor");
+  });
+
+  it.each(
+    actions.filter(({ name }) => OPERATOR_ACTIONS.has(name))
+  )("$name は、ほかの処理より先に requirePlazaOperator を待つ", ({
     source,
   }) => {
-    expect(firstAwaitedCall(source)).toBe("requirePlazaAuthor");
+    expect(firstAwaitedCall(source)).toBe("requirePlazaOperator");
+  });
+
+  it("運営者だけの Action が、すべて実在する（名前を変えたら OPERATOR_ACTIONS も直す）", () => {
+    const names = new Set(actions.map(({ name }) => name));
+    for (const name of OPERATOR_ACTIONS) {
+      expect(names.has(name)).toBe(true);
+    }
   });
 });

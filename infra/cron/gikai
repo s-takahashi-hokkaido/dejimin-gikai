@@ -7,6 +7,7 @@
 # 出力は logger で syslog（journald）に流す。cron のメールは MTA が無いので受け取れない。
 #   journalctl -t gikai-backup -n 50
 #   journalctl -t gikai-chat-logs -n 50
+#   journalctl -t gikai-plaza -n 50
 
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -17,3 +18,7 @@ MAILTO=""
 
 # 毎日 3:30 保存期間（90日）を過ぎた AI チャットの会話ログを削除
 30 3 * * * ubuntu /srv/supabase/scripts/delete-expired-chat-logs.sh 2>&1 | logger -t gikai-chat-logs -p daemon.info
+
+# 毎日 4:00 AIインタビュー広場: 期限（オープンから30日）を過ぎた議題をクローズし、レポートの作成を始める
+# （admin の内部 API を呼ぶ。機能フラグがオフの間は何もしない）
+0 4 * * * ubuntu /srv/supabase/scripts/close-expired-plaza-topics.sh 2>&1 | logger -t gikai-plaza -p daemon.info

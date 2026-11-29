@@ -37,18 +37,20 @@
 
 ## Indexes
 
-| Name | Definition |
-| ---- | ---------- |
-| topic_analysis_versions_bill_id_version_key | CREATE UNIQUE INDEX topic_analysis_versions_bill_id_version_key ON public.topic_analysis_versions USING btree (bill_id, version) |
-| topic_analysis_versions_pkey | CREATE UNIQUE INDEX topic_analysis_versions_pkey ON public.topic_analysis_versions USING btree (id) |
-| idx_topic_analysis_versions_bill_id | CREATE INDEX idx_topic_analysis_versions_bill_id ON public.topic_analysis_versions USING btree (bill_id) |
-| topic_analysis_versions_interview_topic_id_version_key | CREATE UNIQUE INDEX topic_analysis_versions_interview_topic_id_version_key ON public.topic_analysis_versions USING btree (interview_topic_id, version) |
+| Name | Definition | Comment |
+| ---- | ---------- | ------- |
+| topic_analysis_versions_bill_id_version_key | CREATE UNIQUE INDEX topic_analysis_versions_bill_id_version_key ON public.topic_analysis_versions USING btree (bill_id, version) |  |
+| topic_analysis_versions_pkey | CREATE UNIQUE INDEX topic_analysis_versions_pkey ON public.topic_analysis_versions USING btree (id) |  |
+| idx_topic_analysis_versions_bill_id | CREATE INDEX idx_topic_analysis_versions_bill_id ON public.topic_analysis_versions USING btree (bill_id) |  |
+| topic_analysis_versions_interview_topic_id_version_key | CREATE UNIQUE INDEX topic_analysis_versions_interview_topic_id_version_key ON public.topic_analysis_versions USING btree (interview_topic_id, version) |  |
+| topic_analysis_versions_one_active_per_interview_topic | CREATE UNIQUE INDEX topic_analysis_versions_one_active_per_interview_topic ON public.topic_analysis_versions USING btree (interview_topic_id) WHERE ((interview_topic_id IS NOT NULL) AND (status <> 'failed'::text)) | 議題の論点分析は、失敗したもの以外は議題ごとに1つまで（作成中・完了の版があれば次の版を作れない） |
 
 ## Triggers
 
 | Name | Definition |
 | ---- | ---------- |
 | set_topic_analysis_versions_updated_at | CREATE TRIGGER set_topic_analysis_versions_updated_at BEFORE UPDATE ON public.topic_analysis_versions FOR EACH ROW EXECUTE FUNCTION update_updated_at_column() |
+| topic_analysis_versions_guard_subject | CREATE TRIGGER topic_analysis_versions_guard_subject BEFORE INSERT OR UPDATE OF interview_topic_id ON public.topic_analysis_versions FOR EACH ROW EXECUTE FUNCTION guard_topic_analysis_version_subject() |
 
 ## Relations
 

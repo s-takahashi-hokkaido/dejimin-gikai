@@ -47,7 +47,7 @@ const ids = (groups: { status: TopicStatus; topics: PlazaTopicSummary[] }[]) =>
   }));
 
 describe("groupTopicsByStatus", () => {
-  it("オープン中・下書き・クローズ済みの順に分け、それぞれ更新の新しい順に並べる", () => {
+  it("オープン中・下書き・クローズ済みの順に分け、それぞれ新しい順に並べる", () => {
     const topics = [
       topic("1", "closed", "2026-11-01T00:00:00+00:00"),
       topic("2", "draft", "2026-11-02T00:00:00+00:00"),
@@ -59,6 +59,22 @@ describe("groupTopicsByStatus", () => {
       { status: "open", ids: ["4"] },
       { status: "draft", ids: ["3", "2"] },
       { status: "closed", ids: ["5", "1"] },
+    ]);
+  });
+
+  it("クローズ済みは、更新日時ではなくクローズの新しい順に並べる（K5）", () => {
+    const closed = (id: string, updatedAt: string, closedAt: string) => ({
+      ...topic(id, "closed", updatedAt),
+      closedAt,
+    });
+    const topics = [
+      // 取り下げ（P11）などで、クローズの後に更新されても順序は変わらない
+      closed("old", "2026-11-20T00:00:00+00:00", "2026-11-01T00:00:00+00:00"),
+      closed("new", "2026-11-10T00:00:00+00:00", "2026-11-09T00:00:00+00:00"),
+      closed("mid", "2026-11-05T00:00:00+00:00", "2026-11-05T00:00:00+00:00"),
+    ];
+    expect(ids(groupTopicsByStatus(topics))).toEqual([
+      { status: "closed", ids: ["new", "mid", "old"] },
     ]);
   });
 

@@ -18,7 +18,7 @@ import {
   findTopicsVisibleTo,
 } from "../repositories/plaza-topic-repository";
 
-/** 一覧に出す議題（自分の議題とほかの人の議題、それぞれ状態別・更新の新しい順） */
+/** 一覧に出す議題（自分の議題とほかの人の議題、それぞれ状態別・新しい順。クローズ済みはクローズの新しい順） */
 export async function loadTopicListSections(
   actor: TopicActor
 ): Promise<TopicListSections> {
