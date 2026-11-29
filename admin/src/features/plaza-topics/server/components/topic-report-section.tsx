@@ -16,6 +16,7 @@ const STATE_BADGE_VARIANTS = {
   completed: "default",
   failed: "destructive",
   no_responses: "secondary",
+  withdrawn: "secondary",
 } as const satisfies Record<TopicReportSummary["kind"], string>;
 
 /**
@@ -25,6 +26,7 @@ const STATE_BADGE_VARIANTS = {
  * レポートの編集・非公開化の操作は、作成者にも運営者にも出さない（設計思想 2-5）。
  * 失敗したとき（と、作成が始まる前にサーバーが止まったとき）の再実行と、失敗の理由（技術的な内容）は、運営者だけに出す
  * （押せるかどうかは Server Action でも確かめる）。
+ * 取り下げた議題（P11）のレポートは来訪者に出さず、新しく作ることも再実行することもない。欄は運営者にだけ出る（loadTopicReport）。
  */
 export function TopicReportSection({
   topicId,
@@ -38,7 +40,7 @@ export function TopicReportSection({
   /** 再実行の操作と失敗の理由を出すか（運営者） */
   canRetry: boolean;
 }) {
-  const { summary, report, lastErrorMessage } = view;
+  const { summary, report, lastErrorMessage, withdrawn } = view;
 
   return (
     <section
@@ -59,7 +61,7 @@ export function TopicReportSection({
             </Badge>
           </div>
           <p className="mt-1 text-sm text-gray-600">
-            {describeTopicReport(summary)}
+            {describeTopicReport(summary, { withdrawn })}
           </p>
           {report?.version.completed_at && (
             <p className="mt-1 text-sm text-gray-600">
@@ -75,7 +77,7 @@ export function TopicReportSection({
             </p>
           )}
         </div>
-        {canRetry && canStartTopicReportManually(summary) && (
+        {canRetry && !withdrawn && canStartTopicReportManually(summary) && (
           <RetryTopicReportButton
             topicId={topicId}
             title={title}

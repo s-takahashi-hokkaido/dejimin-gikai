@@ -4,6 +4,7 @@ import {
   closedTopicColumns,
   createTestInterviewTopic,
   openTopicColumns,
+  withdrawnTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlazaSeed } from "../../shared/utils/plaza-seed";
@@ -149,11 +150,11 @@ beforeAll(async () => {
     title: `クローズ済みの議題 ${listToken}`,
     ...closedTopicColumns(),
   });
+  // オープン中に取り下げた議題（取り下げと同時にクローズしている。P11）
   hiddenIds.withdrawn = await createTopic(null, {
     title: `取り下げ済みの議題 ${listToken}`,
-    ...openedBeforeSeed({
-      withdrawn_at: new Date().toISOString(),
-      withdrawn_reason: "テスト",
+    ...withdrawnTopicColumns({
+      opened_at: new Date(issuedAt.getTime() - DAY_MS).toISOString(),
     }),
   });
   // seed の発行より後にオープンした議題

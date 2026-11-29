@@ -34,7 +34,10 @@ export function TopicResponsesHeader({
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900">{heading}</h1>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <TopicStatusBadge status={topic.status} />
+          <TopicStatusBadge
+            status={topic.status}
+            withdrawn={topic.withdrawnAt !== null}
+          />
           <p className="min-w-0 break-words text-gray-600">
             議題「{topic.title}」
           </p>

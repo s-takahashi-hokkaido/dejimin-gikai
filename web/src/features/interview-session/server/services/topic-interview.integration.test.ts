@@ -3,13 +3,14 @@ import {
   cleanupTestBill,
   cleanupTestInterviewTopic,
   cleanupTestUser,
-  closeTestInterviewTopic,
   closedTopicColumns,
+  closeTestInterviewTopic,
   createTestInterviewData,
   createTestTopicInterviewData,
   createTestUser,
   openTopicColumns,
   type TestUser,
+  withdrawnTopicColumns,
 } from "@test-utils/utils";
 import type { LanguageModelUsage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -473,14 +474,8 @@ describe("議題へのインタビュー（P7）", () => {
 
   describe("取り下げ済み・下書きの議題", () => {
     it.each([
-      [
-        "取り下げ済み",
-        () =>
-          openTopicColumns({
-            withdrawn_at: new Date().toISOString(),
-            withdrawn_reason: "テストのため取り下げ",
-          }),
-      ],
+      // オープン中に取り下げた議題（取り下げと同時にクローズしている。P11）
+      ["取り下げ済み", () => withdrawnTopicColumns()],
       ["下書き", () => ({})],
     ])("%s の議題には回答できない", async (_label, columns) => {
       const { topic, config } = await createTopic(columns());

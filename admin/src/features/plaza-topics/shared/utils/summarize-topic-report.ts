@@ -27,17 +27,23 @@ export function canStartTopicReportManually(
 /**
  * レポートの状態（resolveTopicReportState の結果）を、管理画面に出す形にする（クローズ前は null）
  *
+ * 取り下げた議題（P11）では、まだ作成が始まっていないときと失敗したときを「作成しない」（withdrawn）にする。
+ * 取り下げた議題のレポートは作らない（再実行もしない）ので、待っても始まらず、再実行の操作も出さない。
+ *
  * @param versions 議題の分析のバージョン（失敗したときに、自動の再実行が残っているかを決める）
  * @param completedIntermediateResults 完了したバージョンの中間結果（完了のときだけ）
+ * @param withdrawn 運営者が議題を取り下げたか
  */
 export function summarizeTopicReport({
   state,
   versions,
   completedIntermediateResults = null,
+  withdrawn = false,
 }: {
   state: TopicReportState;
   versions: readonly { status: string }[];
   completedIntermediateResults?: unknown;
+  withdrawn?: boolean;
 }): TopicReportSummary | null {
   switch (state.kind) {
     case "not_closed":
@@ -45,8 +51,14 @@ export function summarizeTopicReport({
     case "no_responses":
       return { kind: "no_responses" };
     case "in_progress":
+      if (withdrawn && versions.length === 0) {
+        return { kind: "withdrawn" };
+      }
       return { kind: "in_progress", waiting: versions.length === 0 };
     case "failed":
+      if (withdrawn) {
+        return { kind: "withdrawn" };
+      }
       return {
         kind: "failed",
         attempts: state.attempts,

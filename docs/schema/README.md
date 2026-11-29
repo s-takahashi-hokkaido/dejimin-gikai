@@ -70,6 +70,7 @@
 | public.guard_topic_analysis_version_subject | trigger |  | FUNCTION |
 | public.list_interview_topics_awaiting_report | uuid | p_max_attempts integer | FUNCTION |
 | public.list_closed_plaza_topics | record | p_seed text, p_closed_before timestamp with time zone, p_keyword text DEFAULT NULL::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0 | FUNCTION |
+| public.guard_interview_topic_withdrawal | trigger |  | FUNCTION |
 
 ## Enums
 

@@ -111,6 +111,20 @@ export function canViewTopicResponses(
 }
 
 /**
+ * 議題のレポート（論点分析）を管理画面で読めるか
+ *
+ * レポートは回答の要約なので、回答を読める人と同じにする（canViewTopicResponses）。
+ * ふだんは全ロールが、ほかの人の議題のレポートも読める（K1）。取り下げた議題のレポートは、運営者だけが読める（P11）。
+ * レポートはクローズした議題にしか無い（クローズ前は、読み込む側がレポートの欄を出さない）。
+ */
+export function canViewTopicReport(
+  actor: TopicActor,
+  topic: TopicResponsesAccessTarget
+): boolean {
+  return canViewTopicResponses(actor, topic);
+}
+
+/**
  * 自分の議題を作成者として操作できる人か。できなければ理由を返す
  *
  * ロールは操作する時点のものを見る。出馬者が当選して議員になっても、自分の議題をそのまま操作できる（K8）。

@@ -7,6 +7,7 @@ import {
   createTestBill,
   createTestInterviewTopic,
   openTopicColumns,
+  withdrawnTopicColumns,
 } from "../utils";
 
 /**
@@ -14,6 +15,7 @@ import {
  *
  * - 議題ごとに、失敗したもの以外のバージョンは1つまで
  * - クローズしていない議題には、バージョンを作れない
+ * - 取り下げた議題には、バージョンを作れない（マイグレーション 20261129150000。P11）
  * - 議案のバージョンには効かない
  */
 
@@ -117,6 +119,47 @@ describe("topic_analysis_versions: クローズしていない議題は分析で
       .update({ interview_topic_id: open.id })
       .eq("id", data?.id ?? "");
     expect(error?.code).toBe(RULE_VIOLATION);
+  });
+});
+
+describe("topic_analysis_versions: 取り下げた議題は分析できない（P11）", () => {
+  it.each([
+    [
+      "オープン中に取り下げた（取り下げでクローズした）",
+      withdrawnTopicColumns(),
+    ],
+    [
+      "クローズ後に取り下げた",
+      closedTopicColumns({
+        withdrawn_at: new Date().toISOString(),
+        withdrawn_reason: "テストのため取り下げ",
+      }),
+    ],
+  ] as const)("%s議題にはバージョンを作れない", async (_label, columns) => {
+    const topic = await createTopic(columns);
+
+    const { error } = await insertTopicVersion(topic.id, 1);
+    expect(error?.code).toBe(RULE_VIOLATION);
+    expect(error?.message).toBe("取り下げた議題は論点分析できません");
+  });
+
+  it("取り下げる前に作ったバージョンは、取り下げた後も最後まで進められる", async () => {
+    const topic = await createTopic(closedTopicColumns());
+    const { data } = await insertTopicVersion(topic.id, 1, "running");
+    const { error: withdrawError } = await adminClient
+      .from("interview_topics")
+      .update({
+        withdrawn_at: new Date().toISOString(),
+        withdrawn_reason: "テストのため取り下げ",
+      })
+      .eq("id", topic.id);
+    expect(withdrawError).toBeNull();
+
+    const { error } = await adminClient
+      .from("topic_analysis_versions")
+      .update({ status: "completed" })
+      .eq("id", data?.id ?? "");
+    expect(error).toBeNull();
   });
 });
 

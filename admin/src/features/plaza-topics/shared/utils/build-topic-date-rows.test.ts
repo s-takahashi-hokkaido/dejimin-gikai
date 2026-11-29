@@ -7,6 +7,7 @@ const BASE = {
   openedAt: null,
   closesAt: null,
   closedAt: null,
+  withdrawnAt: null,
 };
 
 const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
@@ -53,6 +54,23 @@ describe("buildTopicDateRows", () => {
       "更新日時",
       "オープン日時",
       "クローズ日時",
+    ]);
+  });
+
+  it("取り下げた議題は、最後に取り下げ日時を出す", () => {
+    const rows = buildTopicDateRows({
+      ...BASE,
+      openedAt: "2026-11-03T00:00:00+00:00",
+      closesAt: "2026-12-03T00:00:00+00:00",
+      closedAt: "2026-11-20T00:00:00+00:00",
+      withdrawnAt: "2026-11-20T00:00:00+00:00",
+    });
+    expect(labels(rows)).toEqual([
+      "作成日時",
+      "更新日時",
+      "オープン日時",
+      "クローズ日時",
+      "取り下げ日時",
     ]);
   });
 });

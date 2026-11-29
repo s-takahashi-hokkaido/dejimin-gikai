@@ -5039,7 +5039,7 @@
           "name": "closed_reason",
           "type": "text",
           "nullable": true,
-          "comment": "クローズの理由(manual:作成者がクローズ / expired:期限切れで自動クローズ)"
+          "comment": "クローズの理由(manual:作成者がクローズ / expired:期限切れで自動クローズ / withdrawn:オープン中に運営者が取り下げた)"
         },
         {
           "name": "author_display_name",
@@ -5063,7 +5063,7 @@
           "name": "withdrawn_at",
           "type": "timestamp with time zone",
           "nullable": true,
-          "comment": "運営者が取り下げた日時（null は取り下げていない）"
+          "comment": "運営者が取り下げた日時（null は取り下げていない）。取り下げた議題は必ずクローズ済みで、取り下げは取り消せない"
         },
         {
           "name": "withdrawn_reason",
@@ -5164,7 +5164,7 @@
         {
           "name": "interview_topics_closed_reason_check",
           "type": "CHECK",
-          "def": "CHECK ((closed_reason = ANY (ARRAY['manual'::text, 'expired'::text])))",
+          "def": "CHECK ((closed_reason = ANY (ARRAY['manual'::text, 'expired'::text, 'withdrawn'::text])))",
           "table": "public.interview_topics",
           "referenced_table": "",
           "columns": [
@@ -5252,17 +5252,6 @@
           ]
         },
         {
-          "name": "interview_topics_withdrawal_not_draft",
-          "type": "CHECK",
-          "def": "CHECK (((withdrawn_at IS NULL) OR (status \u003c\u003e 'draft'::text)))",
-          "table": "public.interview_topics",
-          "referenced_table": "",
-          "columns": [
-            "withdrawn_at",
-            "status"
-          ]
-        },
-        {
           "name": "interview_topics_withdrawal_pair",
           "type": "CHECK",
           "def": "CHECK ((((withdrawn_at IS NULL) AND (withdrawn_reason IS NULL)) OR ((withdrawn_at IS NOT NULL) AND (withdrawn_reason IS NOT NULL) AND (btrim(withdrawn_reason) \u003c\u003e ''::text))))",
@@ -5271,6 +5260,29 @@
           "columns": [
             "withdrawn_at",
             "withdrawn_reason"
+          ]
+        },
+        {
+          "name": "interview_topics_withdrawal_requires_closed",
+          "type": "CHECK",
+          "def": "CHECK (((withdrawn_at IS NULL) OR (status = 'closed'::text)))",
+          "table": "public.interview_topics",
+          "referenced_table": "",
+          "columns": [
+            "withdrawn_at",
+            "status"
+          ]
+        },
+        {
+          "name": "interview_topics_withdrawn_close_matches_withdrawal",
+          "type": "CHECK",
+          "def": "CHECK (((closed_reason IS DISTINCT FROM 'withdrawn'::text) OR ((withdrawn_at IS NOT NULL) AND (closed_at = withdrawn_at))))",
+          "table": "public.interview_topics",
+          "referenced_table": "",
+          "columns": [
+            "closed_reason",
+            "withdrawn_at",
+            "closed_at"
           ]
         },
         {
@@ -5317,6 +5329,10 @@
         {
           "name": "interview_topics_guard_delete_with_responses",
           "def": "CREATE TRIGGER interview_topics_guard_delete_with_responses BEFORE DELETE ON public.interview_topics FOR EACH ROW EXECUTE FUNCTION guard_interview_topic_with_responses()"
+        },
+        {
+          "name": "interview_topics_guard_withdrawal",
+          "def": "CREATE TRIGGER interview_topics_guard_withdrawal BEFORE UPDATE ON public.interview_topics FOR EACH ROW WHEN (((old.withdrawn_at IS NOT NULL) AND ((new.withdrawn_at IS DISTINCT FROM old.withdrawn_at) OR (new.withdrawn_reason IS DISTINCT FROM old.withdrawn_reason)))) EXECUTE FUNCTION guard_interview_topic_withdrawal()"
         }
       ]
     }
@@ -5969,6 +5985,12 @@
       "name": "public.list_closed_plaza_topics",
       "return_type": "record",
       "arguments": "p_seed text, p_closed_before timestamp with time zone, p_keyword text DEFAULT NULL::text, p_limit integer DEFAULT 20, p_offset integer DEFAULT 0",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guard_interview_topic_withdrawal",
+      "return_type": "trigger",
+      "arguments": "",
       "type": "FUNCTION"
     }
   ],

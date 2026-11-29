@@ -10,6 +10,7 @@ import { DeleteTopicButton } from "../../client/components/delete-topic-button";
 import { OpenTopicButton } from "../../client/components/open-topic-button";
 import { TopicMarkdown } from "../../client/components/topic-markdown";
 import { TopicStatusBadge } from "../../client/components/topic-status-badge";
+import { WithdrawTopicButton } from "../../client/components/withdraw-topic-button";
 import type { PlazaTopic } from "../../shared/types/plaza-topic";
 import { buildTopicDateRows } from "../../shared/utils/build-topic-date-rows";
 import { describeTopicInterviewConfig } from "../../shared/utils/describe-topic-interview-config";
@@ -29,6 +30,7 @@ import {
   type TopicActor,
   validateTopicAuthor,
 } from "../../shared/utils/topic-permissions";
+import { validateTopicWithdrawal } from "../../shared/utils/topic-withdrawal";
 import { loadViewableTopic } from "../loaders/load-plaza-topics";
 import { loadTopicInterviewConfigSummary } from "../loaders/load-topic-interview-config-summary";
 import { loadHasOpenTopic } from "../loaders/load-topic-open-context";
@@ -52,7 +54,7 @@ export async function TopicDetailPage({
   const [interviewConfig, responsesCount, report] = await Promise.all([
     loadTopicInterviewConfigSummary(topic.id),
     loadTopicResponsesCount(actor, topic),
-    loadTopicReport(topic),
+    loadTopicReport(actor, topic),
   ]);
   const responseState = {
     hasResponses: interviewConfig?.hasResponses ?? false,
@@ -86,7 +88,12 @@ export async function TopicDetailPage({
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <TopicStatusBadge status={topic.status} />
+          <div className="flex flex-wrap items-center gap-2">
+            <TopicStatusBadge
+              status={topic.status}
+              withdrawn={topic.withdrawnAt !== null}
+            />
+          </div>
           <h1 className="mt-2 break-words text-2xl font-bold text-gray-900">
             {topic.title}
           </h1>
@@ -127,6 +134,13 @@ export async function TopicDetailPage({
         </p>
       )}
 
+      {topic.withdrawnAt && (
+        <TopicWithdrawnNotice
+          withdrawnAt={topic.withdrawnAt}
+          reason={topic.withdrawnReason}
+        />
+      )}
+
       {isAuthor && (
         <TopicLifecycleSection
           actor={actor}
@@ -134,6 +148,11 @@ export async function TopicDetailPage({
           openContext={openContext}
         />
       )}
+
+      {validateTopicWithdrawal(actor, topic) === null &&
+        topic.status !== "draft" && (
+          <TopicWithdrawalSection topic={topic} status={topic.status} />
+        )}
 
       <dl className="mb-6 grid grid-cols-1 gap-x-6 gap-y-2 rounded-lg border bg-white p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
         {buildTopicDateRows(topic).map((row) => (
@@ -175,7 +194,11 @@ export async function TopicDetailPage({
       </section>
 
       {responsesCount !== null && (
-        <TopicResponsesSection topicId={topic.id} count={responsesCount} />
+        <TopicResponsesSection
+          topicId={topic.id}
+          count={responsesCount}
+          withdrawn={topic.withdrawnAt !== null}
+        />
       )}
 
       <section
@@ -193,16 +216,84 @@ export async function TopicDetailPage({
 }
 
 /**
+ * 取り下げた議題であることの表示（P11）
+ *
+ * 議題を見られる人（作成者・ほかの議員と出馬者・運営者）すべてに、取り下げた日時と理由を出す。
+ * 運営者が何をしたかを、作成者にも見えるようにする（設計思想 1-3）。
+ */
+function TopicWithdrawnNotice({
+  withdrawnAt,
+  reason,
+}: {
+  withdrawnAt: string;
+  reason: string | null;
+}) {
+  return (
+    <section
+      aria-label="取り下げ"
+      className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-900"
+    >
+      <p className="font-semibold">
+        この議題は、運営者が
+        <time dateTime={withdrawnAt}>{formatJstDateTime(withdrawnAt)}</time>
+        に取り下げました。
+      </p>
+      <p className="mt-1">
+        来訪者の画面には、議題もレポートも表示されません。回答とレポートは運営者だけが読めます。取り下げは取り消せません。
+      </p>
+      {reason && (
+        <p className="mt-2 whitespace-pre-wrap break-words">
+          取り下げの理由: {reason}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * 取り下げの操作（運営者だけに出す。P11）
+ *
+ * ボタンを出すかどうかだけを決める。取り下げられるかどうかは Server Action でもう一度確かめる。
+ */
+function TopicWithdrawalSection({
+  topic,
+  status,
+}: {
+  topic: PlazaTopic;
+  status: "open" | "closed";
+}) {
+  return (
+    <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
+      <div className="min-w-0">
+        <h2 className="font-semibold text-gray-900">取り下げ（運営者）</h2>
+        <p className="mt-1 text-sm text-gray-600">
+          問題のある議題を、レポートごと来訪者の画面から取り下げます。理由の入力が必要です。取り下げは取り消せません。
+          {status === "open" &&
+            "オープン中の議題は、同時にクローズします（レポートは作成しません）。"}
+        </p>
+      </div>
+      <WithdrawTopicButton
+        topicId={topic.id}
+        title={topic.title}
+        status={status}
+      />
+    </section>
+  );
+}
+
+/**
  * 回答の閲覧への導線（K1）
  *
- * 回答を読める人（下書き・取り下げた議題を除き、全ロール）に出す。読めるかどうかは回答の画面の loader でも確かめる。
+ * 回答を読める人（下書きを除き全ロール。取り下げた議題は運営者だけ）に出す。読めるかどうかは回答の画面の loader でも確かめる。
  */
 function TopicResponsesSection({
   topicId,
   count,
+  withdrawn,
 }: {
   topicId: string;
   count: number;
+  withdrawn: boolean;
 }) {
   return (
     <section className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white p-4">
@@ -212,7 +303,9 @@ function TopicResponsesSection({
           {count > 0
             ? `${count} 件のインタビューがあります（途中のものを含む）。`
             : "まだ回答はありません。"}
-          回答は議員・出馬者・運営者の全員が読めます（来訪者には公開されません）。
+          {withdrawn
+            ? "取り下げた議題なので、回答は運営者だけが読めます（来訪者には公開されません）。"
+            : "回答は議員・出馬者・運営者の全員が読めます（来訪者には公開されません）。"}
         </p>
       </div>
       <Button asChild variant="outline" size="sm">

@@ -44,7 +44,10 @@ export type PlazaTopicSummary = {
   openedAt: string | null;
   closesAt: string | null;
   closedAt: string | null;
+  /** 運営者が取り下げた日時（P11）。取り下げていなければ null。取り下げた議題は必ずクローズ済み */
   withdrawnAt: string | null;
+  /** 運営者が書いた取り下げの理由。取り下げていなければ null */
+  withdrawnReason: string | null;
   createdAt: string;
   updatedAt: string;
   /** 表示する作成者。null は作成者不明（アカウントを削除した人の下書き） */
@@ -69,6 +72,12 @@ export type UpdateTopicInput = TopicInput & {
 
 export type TopicIdInput = {
   id: string;
+};
+
+/** 運営者が議題を取り下げるときの入力（P11） */
+export type WithdrawTopicInput = TopicIdInput & {
+  /** 取り下げの理由（必須） */
+  reason: string;
 };
 
 export type TopicActionResult = { success: true } | { error: string };

@@ -490,6 +490,25 @@ describe("interview_topics: 回答が始まった議題のロック（設計思�
     expect(withdrawError).toBeNull();
   });
 
+  it("回答があっても、オープン中の議題を取り下げと同時にクローズできる（P11）", async () => {
+    const topic = await createTopic(legislator.id, openTopicColumns());
+    const config = await prepareInterview(topic.id);
+    await startResponse(config.id);
+    const withdrawnAt = new Date().toISOString();
+
+    const { error } = await adminClient
+      .from("interview_topics")
+      .update({
+        status: "closed",
+        closed_at: withdrawnAt,
+        closed_reason: "withdrawn",
+        withdrawn_at: withdrawnAt,
+        withdrawn_reason: "取り下げの理由",
+      })
+      .eq("id", topic.id);
+    expect(error).toBeNull();
+  });
+
   it("ほかの議題の回答では止まらない", async () => {
     const answered = await createTopic(legislator.id, closedTopicColumns());
     const answeredConfig = await prepareInterview(answered.id);

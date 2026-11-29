@@ -34,6 +34,7 @@ function topic(
     closesAt: null,
     closedAt: null,
     withdrawnAt: null,
+    withdrawnReason: null,
     createdAt: "2026-11-01T00:00:00+00:00",
     updatedAt,
     author: null,

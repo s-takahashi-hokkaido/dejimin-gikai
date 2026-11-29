@@ -5,12 +5,13 @@ import {
 } from "./describe-topic-report";
 
 describe("TOPIC_REPORT_STATE_LABELS", () => {
-  it("作成中・完了・失敗・回答なしの4つ", () => {
+  it("作成中・完了・失敗・回答なしの4つと、取り下げたため作成しない", () => {
     expect(TOPIC_REPORT_STATE_LABELS).toEqual({
       in_progress: "作成中",
       completed: "完了",
       failed: "失敗",
       no_responses: "回答なし",
+      withdrawn: "作成しない",
     });
   });
 });
@@ -63,5 +64,47 @@ describe("describeTopicReport", () => {
     expect(
       describeTopicReport({ kind: "completed", sessionsCount: null })
     ).toBe("レポートは来訪者に公開されています。");
+  });
+});
+
+describe("describeTopicReport（取り下げた議題）", () => {
+  const withdrawn = { withdrawn: true };
+
+  it("どの状態でも、来訪者に公開しているとは書かない", () => {
+    for (const summary of [
+      { kind: "in_progress", waiting: false },
+      { kind: "no_responses" },
+      { kind: "failed", attempts: 1, willAutoRetry: true },
+      { kind: "completed", sessionsCount: 12 },
+      { kind: "completed", sessionsCount: null },
+      { kind: "withdrawn" },
+    ] as const) {
+      const text = describeTopicReport(summary, withdrawn);
+      expect(text).not.toContain("公開しています");
+      expect(text).not.toContain("公開されています");
+      expect(text).not.toContain("自動で作り直します");
+    }
+  });
+
+  it("完了したレポートは、作成したが公開していないことを示す", () => {
+    expect(
+      describeTopicReport({ kind: "completed", sessionsCount: 12 }, withdrawn)
+    ).toBe(
+      "12件の回答から作成しましたが、議題を取り下げたため、来訪者には公開していません。"
+    );
+  });
+
+  it("作成中は、完了しても公開しないことを示す", () => {
+    expect(
+      describeTopicReport({ kind: "in_progress", waiting: false }, withdrawn)
+    ).toBe(
+      "取り下げる前に始まった作成が続いています。完了しても、来訪者には公開しません。"
+    );
+  });
+
+  it("作成しない（withdrawn）は、フラグが無くても取り下げの文面にする", () => {
+    expect(describeTopicReport({ kind: "withdrawn" })).toBe(
+      "議題を取り下げたため、レポートは作成しません（再実行もしません）。"
+    );
   });
 });

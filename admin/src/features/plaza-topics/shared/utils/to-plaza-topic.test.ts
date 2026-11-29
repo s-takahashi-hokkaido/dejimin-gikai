@@ -116,6 +116,7 @@ describe("toPlazaTopic", () => {
       closesAt: null,
       closedAt: null,
       withdrawnAt: null,
+      withdrawnReason: null,
       createdAt: "2026-11-01T00:00:00+00:00",
       updatedAt: "2026-11-02T00:00:00+00:00",
       author: {
@@ -124,6 +125,20 @@ describe("toPlazaTopic", () => {
         factionName: "改称後の会派",
       },
     });
+  });
+
+  it("取り下げた議題は、取り下げの日時と理由を持つ", () => {
+    const topic = toPlazaTopic(
+      buildRow({
+        status: "closed",
+        withdrawn_at: "2026-11-20T00:00:00+00:00",
+        withdrawn_reason: "個人を特定できる内容が含まれていたため",
+      })
+    );
+    expect(topic.withdrawnAt).toBe("2026-11-20T00:00:00+00:00");
+    expect(topic.withdrawnReason).toBe(
+      "個人を特定できる内容が含まれていたため"
+    );
   });
 
   it("未知の状態はエラーにする", () => {

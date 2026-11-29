@@ -59,6 +59,7 @@ export function toPlazaTopicSummary(
     closesAt: row.closes_at,
     closedAt: row.closed_at,
     withdrawnAt: row.withdrawn_at,
+    withdrawnReason: row.withdrawn_reason,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     author: resolveTopicAuthor({ ...row, status }),
