@@ -243,6 +243,26 @@ describe("collectReportSessionIds", () => {
   });
 });
 
+describe("collectReportSessionIds（UUID でない ID）", () => {
+  it("UUID の形でない ID は除く（DB で絞るときにエラーにしない）", () => {
+    expect(
+      collectReportSessionIds([
+        {
+          name: "論点",
+          description_md: `説明 ([インタビュー#1](/plaza-topics/x/responses/abc)) (${adminLink(2, SESSION_A)})`,
+          representative_opinions: [
+            {
+              session_id: "not-a-uuid",
+              opinion_title: "題",
+              opinion_content: "中身",
+            },
+          ],
+        },
+      ])
+    ).toEqual([SESSION_A]);
+  });
+});
+
 describe("toPlazaReportSummary", () => {
   it("2節に分けられれば、全体像と2節にする", () => {
     expect(toPlazaReportSummary(SUMMARY_MD)).toEqual({

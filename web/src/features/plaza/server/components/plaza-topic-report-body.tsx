@@ -165,8 +165,9 @@ async function ReportTopic({
             代表的な意見
           </p>
           <ul className="flex flex-col gap-2">
-            {topic.opinions.map((opinion) => (
-              <li key={`${opinion.refId ?? ""}-${opinion.title}`}>
+            {topic.opinions.map((opinion, opinionIndex) => (
+              // 題が同じ意見もありうるので、並び順の番号を key にする（並びはレポートの中で変わらない）
+              <li key={`${id}-opinion-${opinionIndex + 1}`}>
                 <OpinionQuote opinion={opinion} />
               </li>
             ))}

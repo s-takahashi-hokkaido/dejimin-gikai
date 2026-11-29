@@ -33,6 +33,7 @@ const ids = {
   completed9: "",
   completed10: "",
   inProgress: "",
+  fractionalCount: "",
   noResponses: "",
   failed: "",
   candidate: "",
@@ -85,6 +86,18 @@ beforeAll(async () => {
       status: "completed",
       summaryMd: "全体サマリ",
       sessionsCount,
+    });
+    listedTitles.push(title);
+  }
+
+  // 完了したレポートの材料にした数が整数でない（壊れた中間結果）。数え直した数（2件）を使う
+  {
+    const { topic, config, title } = await createClosedTopic("fractionalCount");
+    await createResponses(config.id, 2);
+    await createTestTopicReportVersion(topic.id, {
+      status: "completed",
+      summaryMd: "全体サマリ",
+      sessionsCount: 9.6,
     });
     listedTitles.push(title);
   }
@@ -246,6 +259,8 @@ describe("list_closed_plaza_topics", () => {
     expect(byId.get(ids.inProgress)?.responses_count).toBe(3);
     expect(byId.get(ids.noResponses)?.responses_count).toBe(0);
     expect(byId.get(ids.failed)?.responses_count).toBe(2);
+    // 整数でない数は読まずに数え直す（議題詳細の readReportSessionsCount と同じ）
+    expect(byId.get(ids.fractionalCount)?.responses_count).toBe(2);
   });
 
   it("レポートのバージョンの状態を、新しい順に返す", async () => {

@@ -100,9 +100,13 @@ as $$
   left join lateral (
     select
       array_agg(av.status order by av.version desc) as statuses,
+      -- 0 以上の整数のときだけ読む（web の readReportSessionsCount と同じ。読めなければ数え直した数を使う）
       max(
         case
           when jsonb_typeof(av.intermediate_results -> 'sessions_count') = 'number'
+            and (av.intermediate_results ->> 'sessions_count')::numeric >= 0
+            and (av.intermediate_results ->> 'sessions_count')::numeric
+              = trunc((av.intermediate_results ->> 'sessions_count')::numeric)
             then (av.intermediate_results ->> 'sessions_count')::numeric::integer
         end
       ) filter (where av.status = 'completed') as completed_sessions_count

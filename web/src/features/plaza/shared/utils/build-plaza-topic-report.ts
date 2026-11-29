@@ -1,3 +1,4 @@
+import { isUuid } from "@dejimin-gikai/shared/interview-subject";
 import {
   isTopicResponsesInsufficient,
   resolveTopicReportState,
@@ -169,7 +170,11 @@ export type ReportTopicRow = {
   representative_opinions: unknown;
 };
 
-/** レポートの論点の、引用リンクと代表的な意見が指すセッションの ID（公開している個別レポートを探すため） */
+/**
+ * レポートの論点の、引用リンクと代表的な意見が指すセッションの ID（公開している個別レポートを探すため）
+ *
+ * UUID の形でない ID は除く（uuid 列で絞るので、混ざると DB がエラーを返し、議題詳細が開けなくなる）。
+ */
 export function collectReportSessionIds(
   topics: readonly ReportTopicRow[]
 ): string[] {
@@ -179,7 +184,7 @@ export function collectReportSessionIds(
       (opinion) => (opinion.sessionId ? [opinion.sessionId] : [])
     ),
   ]);
-  return [...new Set(ids)];
+  return [...new Set(ids)].filter(isUuid);
 }
 
 /** 全体サマリ（summary_md）を、全体像と必須の2節に分ける。分けられなければそのまま。空なら null */
