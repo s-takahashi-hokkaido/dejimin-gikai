@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../packages/supabase/types/supabase.types";
 
@@ -34,6 +35,17 @@ export async function getAuthenticatedClient(email: string, password: string) {
 }
 
 // ── テストユーザー管理 ──
+/**
+ * テスト用アカウントのメールアドレス
+ *
+ * CI は web と admin の結合テストを並行して流し、同じローカルの Supabase にアカウントを作る。
+ * 時刻（ミリ秒）だけで作ると、同じミリ秒に作った2つが同じアドレスになり、
+ * 後から作った方が「Database error creating new user」で失敗する。UUID を足して重ならないようにする。
+ */
+function uniqueTestEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${randomUUID()}@example.com`;
+}
+
 export type TestUser = {
   id: string;
   email: string;
@@ -42,7 +54,7 @@ export type TestUser = {
 
 /** admin 権限を持つテストユーザーを作成（利用資格の正は admin_profiles） */
 export async function createTestAdminUser(
-  email = `test-admin-${Date.now()}@example.com`,
+  email = uniqueTestEmail("test-admin"),
   password = "test-password-123"
 ): Promise<TestUser> {
   return createTestAccount({ role: "admin", email, password });
@@ -52,7 +64,7 @@ export async function createTestAdminUser(
 export async function createTestAccount({
   role,
   factionId = null,
-  email = `test-${role}-${Date.now()}@example.com`,
+  email = uniqueTestEmail(`test-${role}`),
   password = "test-password-123",
   displayName = email,
 }: {
@@ -78,7 +90,7 @@ export async function createTestAccount({
 
 /** 一般テストユーザーを作成 */
 export async function createTestUser(
-  email = `test-user-${Date.now()}@example.com`,
+  email = uniqueTestEmail("test-user"),
   password = "test-password-123"
 ): Promise<TestUser> {
   const { data, error } = await adminClient.auth.admin.createUser({
