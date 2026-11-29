@@ -14,6 +14,7 @@ import { OpinionsList } from "../../shared/components/opinions-list";
 import { ReportBreadcrumb } from "../../shared/components/report-breadcrumb";
 import { ReportMetaInfo } from "../../shared/components/report-meta-info";
 import { parseOpinions } from "../../shared/utils/format-utils";
+import { isTopicReportPublished } from "../../shared/utils/report-access";
 import { countCharacters } from "../../shared/utils/report-utils";
 import { getReportWithMessages } from "../loaders/get-report-with-messages";
 
@@ -32,8 +33,18 @@ export async function ReportChatLogPage({ reportId }: ReportChatLogPageProps) {
   const isTopic = subject.ref.kind === "topic";
   const characterCount = countCharacters(messages);
   const opinions = parseOpinions(report.opinions);
-  // 議題のレポートは本人だけが開ける（P10 まで）。共感のボタンは公開したレポートのためのものなので出さない
-  const reactionData = isTopic ? null : await getReportReactions(reportId);
+  // 共感のボタンは公開したレポートのためのもの。議題のレポートは、クローズ後に公開したものだけに出す
+  // （オープン中に本人が開いたとき・公開していないときは出さない。K6）
+  const showsReactions =
+    !isTopic ||
+    isTopicReportPublished({
+      topicClosed: subject.topicStatus === "closed",
+      isPublicByUser: report.is_public_by_user,
+      isPublicByAdmin: report.is_public_by_admin,
+    });
+  const reactionData = showsReactions
+    ? await getReportReactions(reportId)
+    : null;
 
   return (
     <div className="min-h-dvh bg-mirai-surface">

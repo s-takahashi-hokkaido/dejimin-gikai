@@ -4,6 +4,7 @@ import { subjectRefFromConfig } from "@dejimin-gikai/shared/interview-subject";
 import {
   getAuthenticatedUser,
   isSessionOwner,
+  type LoaderDeps,
 } from "@/features/interview-session/server/utils/verify-session-ownership";
 import type { InterviewMessage } from "@/features/interview-session/shared/types";
 import type { InterviewReport } from "../../shared/types";
@@ -14,8 +15,10 @@ import {
   findReportWithSessionById,
 } from "../repositories/interview-report-repository";
 import {
+  billSubjectView,
   getReportSubjectView,
   type ReportSubjectView,
+  type ReportSubjectViewOptions,
 } from "./get-report-subject-view";
 
 export type ReportWithMessages = {
@@ -32,13 +35,16 @@ export type ReportWithMessages = {
  * Fetch report with all messages for the chat log page.
  * Authorization: Accessible if the report is public OR the user is the session owner.
  *
- * 議題（AIインタビュー広場）のレポートは、本人だけが読める。
- * 公開はクローズ後に限る（K6）ので、本人以外に出す経路は、クローズ後の公開ページと一緒に P10 で作る。
+ * 議題（AIインタビュー広場）のレポートは、本人のほかは、クローズ後に本人と運営者が公開したものだけを読める（K6。canViewInterviewReport）。
+ * オープン中は、同意済みでも本人以外には出さない。
+ *
+ * @param options 広場の機能フラグと、ログイン中の利用者の読み方（結合テストで差し替える）
  */
 export async function getReportWithMessages(
-  reportId: string
+  reportId: string,
+  { getUser, ...options }: ReportSubjectViewOptions & LoaderDeps = {}
 ): Promise<ReportWithMessages | null> {
-  const authResult = await getAuthenticatedUser();
+  const authResult = await getAuthenticatedUser({ getUser });
   const userId = authResult.authenticated ? authResult.userId : null;
 
   let report: Awaited<ReturnType<typeof findReportWithSessionById>>;
@@ -65,11 +71,28 @@ export async function getReportWithMessages(
   }
   const subjectRef = subjectRefFromConfig(session.interview_configs);
 
-  // Authorization check: public OR owner（議題は本人だけ。canViewInterviewReport）
+  // Fetch subject info（議題は、来訪者に見せる議題か・クローズ済みかを認可に使うので先に読む）
+  let subject: ReportSubjectView | null;
+  try {
+    subject =
+      subjectRef.kind === "bill"
+        ? billSubjectView(await findBillWithContentById(subjectRef.id))
+        : await getReportSubjectView(subjectRef, options);
+  } catch (error) {
+    console.error("Failed to fetch interview subject:", error);
+    return null;
+  }
+  if (!subject) {
+    return null;
+  }
+
+  // Authorization check: public OR owner（議題はクローズ後に公開したものだけ。canViewInterviewReport）
   const isAllowed = canViewInterviewReport({
     subjectKind: subjectRef.kind,
     isPublicByUser: report.is_public_by_user,
+    isPublicByAdmin: report.is_public_by_admin,
     isOwner: userId ? isSessionOwner(session.user_id, userId) : false,
+    topicClosed: subject.topicStatus === "closed",
   });
 
   if (!isAllowed) {
@@ -86,21 +109,6 @@ export async function getReportWithMessages(
     return null;
   }
 
-  // Fetch subject info
-  let subject: ReportSubjectView | null;
-  try {
-    subject =
-      subjectRef.kind === "bill"
-        ? billSubjectView(await findBillWithContentById(subjectRef.id))
-        : await getReportSubjectView(subjectRef);
-  } catch (error) {
-    console.error("Failed to fetch interview subject:", error);
-    return null;
-  }
-  if (!subject) {
-    return null;
-  }
-
   const { interview_sessions: _, ...reportData } = report;
 
   return {
@@ -111,22 +119,5 @@ export async function getReportWithMessages(
     },
     messages: messages || [],
     subject,
-  };
-}
-
-/**
- * 議案の見出し（これまでと同じく、公開状態によらず管理者のクライアントで引いた議案から作る）
- */
-function billSubjectView(
-  bill: Awaited<ReturnType<typeof findBillWithContentById>>
-): ReportSubjectView {
-  const content = Array.isArray(bill.bill_contents)
-    ? bill.bill_contents[0]
-    : bill.bill_contents;
-  return {
-    ref: { kind: "bill", id: bill.id },
-    title: content?.title || bill.name,
-    thumbnailUrl: bill.thumbnail_url,
-    author: null,
   };
 }

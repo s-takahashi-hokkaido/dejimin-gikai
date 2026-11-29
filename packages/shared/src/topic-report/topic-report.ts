@@ -24,6 +24,64 @@ export function isTopicResponsesInsufficient(
   return completedSessionsCount < TOPIC_REPORT_SUFFICIENT_RESPONSES;
 }
 
+/**
+ * 議題の全体サマリの、必須の2節の見出し（機能設計 §6-2、設計思想 2-8）
+ *
+ * admin の論点分析（composeTopicSummaryMarkdown）が summary_md に「## 見出し」として書き、
+ * web のレポートの表示（P10）が splitTopicSummaryMarkdown で節に分けるときに探す。
+ */
+export const TOPIC_SUMMARY_HEADINGS = {
+  agreements: "立場を越えて一致している点",
+  disagreements: "割れている点とその理由",
+} as const;
+
+/** 議題の全体サマリを、全体像と必須の2節に分けたもの（中身は Markdown） */
+export type TopicSummarySections = {
+  overview: string;
+  agreements: string;
+  disagreements: string;
+};
+
+/**
+ * 議題の全体サマリ（summary_md）を、全体像と必須の2節に分ける
+ *
+ * summary_md は composeTopicSummaryMarkdown（admin）が
+ * 「全体像 → ## 立場を越えて一致している点 → 中身 → ## 割れている点とその理由 → 中身」の順に組み立てる。
+ * 2節の見出しの行がちょうど1つずつ、この順にあり、どの欄も空でないときだけ分ける。
+ * それ以外の形（古い形・手で直された形など）なら null を返す（呼び出し側は summary_md をそのまま出す）。
+ */
+export function splitTopicSummaryMarkdown(
+  summaryMd: string
+): TopicSummarySections | null {
+  const lines = summaryMd.replace(/\r\n?/g, "\n").split("\n");
+  const headingIndexes = (heading: string) =>
+    lines.flatMap((line, index) =>
+      line.trim() === `## ${heading}` ? [index] : []
+    );
+
+  const agreementsAt = headingIndexes(TOPIC_SUMMARY_HEADINGS.agreements);
+  const disagreementsAt = headingIndexes(TOPIC_SUMMARY_HEADINGS.disagreements);
+  if (agreementsAt.length !== 1 || disagreementsAt.length !== 1) {
+    return null;
+  }
+  const [agreementsLine] = agreementsAt;
+  const [disagreementsLine] = disagreementsAt;
+  if (agreementsLine > disagreementsLine) {
+    return null;
+  }
+
+  const join = (from: number, to: number) =>
+    lines.slice(from, to).join("\n").trim();
+  const sections = {
+    overview: join(0, agreementsLine),
+    agreements: join(agreementsLine + 1, disagreementsLine),
+    disagreements: join(disagreementsLine + 1, lines.length),
+  };
+  return Object.values(sections).every((section) => section !== "")
+    ? sections
+    : null;
+}
+
 /** レポートの状態を決めるのに使う、論点分析のバージョン（status は topic_analysis_versions.status） */
 export type TopicReportVersionLike = {
   id: string;

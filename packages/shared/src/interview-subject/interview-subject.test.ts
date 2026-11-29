@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isUuid,
   neutralizeTopicBodyTags,
   parseSubjectRef,
   subjectColumn,
@@ -116,5 +117,24 @@ describe("neutralizeTopicBodyTags", () => {
   it("ほかの Markdown や HTML はそのまま", () => {
     const body = "## 見出し\n- <b>太字</b> と a < b > c\n| 表 |";
     expect(neutralizeTopicBodyTags(body)).toBe(body);
+  });
+});
+
+describe("isUuid", () => {
+  it.each([
+    "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+    "6F1C2A3B-4D5E-4F60-8A7B-9C0D1E2F3A4B",
+  ])("%s は UUID", (value) => {
+    expect(isUuid(value)).toBe(true);
+  });
+
+  it.each([
+    "",
+    "reports",
+    "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4",
+    "6f1c2a3b4d5e4f608a7b9c0d1e2f3a4b",
+    " 6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+  ])("%j は UUID ではない", (value) => {
+    expect(isUuid(value)).toBe(false);
   });
 });

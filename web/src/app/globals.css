@@ -96,6 +96,11 @@
   --color-mirai-badge-yellow: #fffd96;
   --color-mirai-info-blue: #b2d3e8;
 
+  /* Caution（注意の帯とバッジ。AIインタビュー広場のレポートの「回答数不足」など） */
+  --color-mirai-caution: #7a4b00;
+  --color-mirai-caution-bg: #fff6e0;
+  --color-mirai-caution-border: #e8b04b;
+
   /* Progress */
   --color-mirai-progress-track: #d9d9d9;
   --color-mirai-progress-fill: #a9e89d;

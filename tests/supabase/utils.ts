@@ -519,3 +519,131 @@ export async function closeTestInterviewTopic(topicId: string): Promise<void> {
     .eq("id", topicId);
   if (error) throw new Error(`interview_topic クローズ失敗: ${error.message}`);
 }
+
+/**
+ * テスト用に、議題の回答（完了したセッションと個別レポート）を作る（AIインタビュー広場 P10）
+ *
+ * 議題の状態は見ない（クローズ済みの議題にも作れる。受付の判定はアプリ層で行い、DB では止めないため）。
+ * 回答者のアカウントは作らない（user_id はランダムな UUID）。後片付けは cleanupTestInterviewTopic（セッションごと消す）。
+ *
+ * @param completedAt 完了した日時。null なら途中のセッション。既定は1時間前
+ * @param report 個別レポート。null なら作らない。既定は公開していない（本人・運営者とも非公開）レポート
+ */
+export async function createTestTopicResponse(
+  configId: string,
+  {
+    completedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    userId = randomUUID(),
+    report = {},
+  }: {
+    completedAt?: string | null;
+    userId?: string;
+    report?: {
+      isPublicByUser?: boolean;
+      isPublicByAdmin?: boolean;
+      summary?: string;
+    } | null;
+  } = {}
+) {
+  const startedAt = new Date(
+    new Date(completedAt ?? Date.now()).getTime() - 10 * 60 * 1000
+  ).toISOString();
+  const { data: session, error: sessionError } = await adminClient
+    .from("interview_sessions")
+    .insert({
+      interview_config_id: configId,
+      user_id: userId,
+      started_at: startedAt,
+      completed_at: completedAt,
+    })
+    .select()
+    .single();
+  if (sessionError || !session)
+    throw new Error(`interview_session 作成失敗: ${sessionError?.message}`);
+
+  if (report === null) {
+    return { session, report: null };
+  }
+
+  const { data: createdReport, error: reportError } = await adminClient
+    .from("interview_report")
+    .insert({
+      interview_session_id: session.id,
+      summary: report.summary ?? "テストの回答の要約",
+      opinions: [{ title: "テストの意見", content: "テストの意見の中身" }],
+      is_public_by_user: report.isPublicByUser ?? false,
+      is_public_by_admin: report.isPublicByAdmin ?? false,
+    })
+    .select()
+    .single();
+  if (reportError || !createdReport)
+    throw new Error(`interview_report 作成失敗: ${reportError?.message}`);
+
+  return { session, report: createdReport };
+}
+
+/**
+ * テスト用に、議題の論点分析のバージョン（レポート）を作る（AIインタビュー広場 P10）
+ *
+ * 議題はクローズしていること（DB のトリガーで、クローズしていない議題には作れない。P9）。
+ * 失敗以外のバージョンは議題ごとに1つまで（部分ユニークインデックス）。
+ * 後片付けは cleanupTestInterviewTopic（議題の削除で CASCADE）。
+ */
+export async function createTestTopicReportVersion(
+  topicId: string,
+  {
+    version = 1,
+    status = "completed",
+    summaryMd = null,
+    sessionsCount,
+    topics = [],
+  }: {
+    version?: number;
+    status?: "pending" | "running" | "completed" | "failed";
+    summaryMd?: string | null;
+    /** intermediate_results.sessions_count。省略すると中間結果を書かない */
+    sessionsCount?: number;
+    topics?: Array<{
+      name: string;
+      description_md: string;
+      representative_opinions?: Database["public"]["Tables"]["topic_analysis_topics"]["Insert"]["representative_opinions"];
+    }>;
+  } = {}
+) {
+  const { data: created, error } = await adminClient
+    .from("topic_analysis_versions")
+    .insert({
+      interview_topic_id: topicId,
+      version,
+      status,
+      summary_md: summaryMd,
+      intermediate_results:
+        sessionsCount === undefined ? null : { sessions_count: sessionsCount },
+      completed_at:
+        status === "completed" || status === "failed"
+          ? new Date().toISOString()
+          : null,
+    })
+    .select()
+    .single();
+  if (error || !created)
+    throw new Error(`topic_analysis_version 作成失敗: ${error?.message}`);
+
+  if (topics.length > 0) {
+    const { error: topicsError } = await adminClient
+      .from("topic_analysis_topics")
+      .insert(
+        topics.map((topic, index) => ({
+          version_id: created.id,
+          name: topic.name,
+          description_md: topic.description_md,
+          representative_opinions: topic.representative_opinions ?? [],
+          sort_order: index,
+        }))
+      );
+    if (topicsError)
+      throw new Error(`topic_analysis_topics 作成失敗: ${topicsError.message}`);
+  }
+
+  return created;
+}

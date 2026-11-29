@@ -10,6 +10,7 @@ import { PlazaTopicStartButton } from "../../client/components/plaza-topic-start
 import { plazaTopicAcceptsResponses } from "../../shared/utils/build-plaza-topic-detail";
 import { PLAZA_PATH } from "../../shared/utils/plaza-list-params";
 import { getPlazaTopicDetail } from "../loaders/get-plaza-topic-detail";
+import { getPlazaTopicReport } from "../loaders/get-plaza-topic-report";
 import { PlazaTopicDetailHeader } from "./plaza-topic-detail-header";
 import { PlazaTopicReportSection } from "./plaza-topic-report-section";
 
@@ -18,7 +19,7 @@ import { PlazaTopicReportSection } from "./plaza-topic-report-section";
  *
  * - タイトル・作成者・受付の日付・本文と、オープン中ならインタビューの開始ボタンを出す
  * - 本文は議案詳細と同じ parseMarkdown と同じ見た目で出す。議案専用の要素は差し込まない
- * - クローズ済みなら開始ボタンを出さず、レポートの位置を出す（中身は P10）
+ * - クローズ済みなら開始ボタンを出さず、本文の下にレポートを出す（P10）
  * - 下書き・取り下げ済み・無い議題は 404
  */
 export async function PlazaTopicDetailPage({ topicId }: { topicId: string }) {
@@ -31,6 +32,8 @@ export async function PlazaTopicDetailPage({ topicId }: { topicId: string }) {
     injectBillElements: false,
   });
   const acceptsResponses = plazaTopicAcceptsResponses(topic);
+  // オープン中の議題では、レポートの DB を読まない（途中経過を出さない。設計思想 2-5）
+  const report = acceptsResponses ? null : await getPlazaTopicReport(topic);
 
   return (
     <Container className="pt-24 pb-8 md:pt-8">
@@ -46,11 +49,8 @@ export async function PlazaTopicDetailPage({ topicId }: { topicId: string }) {
 
       <div className={MARKDOWN_CONTENT_CLASS_NAME}>{body}</div>
 
-      {acceptsResponses ? (
-        <InterviewInvitation topicId={topic.id} />
-      ) : (
-        <PlazaTopicReportSection />
-      )}
+      {acceptsResponses && <InterviewInvitation topicId={topic.id} />}
+      {report && <PlazaTopicReportSection topic={topic} report={report} />}
     </Container>
   );
 }

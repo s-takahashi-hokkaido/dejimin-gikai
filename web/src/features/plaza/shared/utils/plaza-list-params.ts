@@ -1,7 +1,13 @@
 /** 広場トップのパス。広場の画面はすべてこの下に置く */
 export const PLAZA_PATH = "/plaza";
 
-/** 広場トップの1ページあたりの議題の数 */
+/** レポート一覧（クローズ済みの議題）のパス（P10） */
+export const PLAZA_REPORTS_PATH = `${PLAZA_PATH}/reports`;
+
+/** 一覧の画面（広場トップかレポート一覧）のパス */
+export type PlazaListPath = typeof PLAZA_PATH | typeof PLAZA_REPORTS_PATH;
+
+/** 広場トップ・レポート一覧の1ページあたりの議題の数 */
 export const PLAZA_TOPICS_PER_PAGE = 20;
 
 /**
@@ -71,11 +77,16 @@ export function parsePlazaPage(raw: string | string[] | undefined): number {
  * 一覧のリンクを作る
  *
  * seed は必ず載せる（ページ送り・検索で並び順を変えないため）。検索語は空なら、ページ番号は1なら載せない。
+ *
+ * @param path 広場トップ（既定）かレポート一覧
  */
-export function plazaListHref({ seed, query, page }: PlazaListParams): string {
+export function plazaListHref(
+  { seed, query, page }: PlazaListParams,
+  path: PlazaListPath = PLAZA_PATH
+): string {
   const params = new URLSearchParams();
   params.set("seed", seed);
   if (query) params.set("q", query);
   if (page > 1) params.set("page", String(page));
-  return `${PLAZA_PATH}?${params.toString()}`;
+  return `${path}?${params.toString()}`;
 }

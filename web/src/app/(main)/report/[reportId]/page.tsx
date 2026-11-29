@@ -18,17 +18,21 @@ export async function generateMetadata({
     return { title: "インタビューレポート" };
   }
 
-  const billName = data.bill.bill_content?.title || data.bill.name || "法案";
+  const subjectTitle =
+    data.subject.title || (data.subject.ref.kind === "bill" ? "法案" : "議題");
+  // 議題のレポートは賛否を持たない（D3 §5-1）
   const stanceText =
-    data.stance === "for"
-      ? "期待"
-      : data.stance === "against"
-        ? "懸念"
-        : "意見";
+    data.subject.ref.kind === "topic"
+      ? "意見"
+      : data.stance === "for"
+        ? "期待"
+        : data.stance === "against"
+          ? "懸念"
+          : "意見";
 
   return {
-    title: `${stanceText} - ${billName} インタビューレポート`,
-    description: data.summary || `${billName}に対するインタビューレポート`,
+    title: `${stanceText} - ${subjectTitle} インタビューレポート`,
+    description: data.summary || `${subjectTitle}に対するインタビューレポート`,
   };
 }
 

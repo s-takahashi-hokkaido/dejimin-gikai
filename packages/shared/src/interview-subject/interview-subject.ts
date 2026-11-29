@@ -37,6 +37,13 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * UUID の形か（URL の ID を DB に渡す前に確かめる。uuid 列に別の形を渡すと DB がエラーを返す）
+ */
+export function isUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+/**
  * 対象を指す interview_configs（と topic_analysis_versions）の列
  *
  * repository で `.eq(subjectColumn(ref), ref.id)` と書くために使う。

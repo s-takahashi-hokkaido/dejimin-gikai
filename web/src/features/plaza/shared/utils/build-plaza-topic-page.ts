@@ -1,4 +1,5 @@
 import type {
+  PlazaPage,
   PlazaTopicListItem,
   PlazaTopicListRow,
   PlazaTopicPage,
@@ -38,9 +39,7 @@ export function toPlazaTopicListItem(
 }
 
 /**
- * SQL 関数の結果を一覧の1ページ分にまとめる
- *
- * 総数は、どの行にも入っている total_count（絞り込み後の件数）から読む。行が無ければ0件。
+ * SQL 関数の結果を一覧の1ページ分にまとめる（広場トップ）
  *
  * @param page 行を取ったページ（範囲外を丸めたあとの番号）
  */
@@ -49,10 +48,25 @@ export function buildPlazaTopicPage(
   page: number,
   perPage: number
 ): PlazaTopicPage {
+  return buildPlazaPage(rows, page, perPage, toPlazaTopicListItem);
+}
+
+/**
+ * SQL 関数の結果を一覧の1ページ分にまとめる（広場トップとレポート一覧で共通）
+ *
+ * 総数は、どの行にも入っている total_count（絞り込み後の件数）から読む。行が無ければ0件。
+ * toItem が null を返した行（作成者の写しが無いなど、出さない行）はカードにしない。
+ *
+ * @param page 行を取ったページ（範囲外を丸めたあとの番号）
+ */
+export function buildPlazaPage<Row extends { total_count: number }, Item>(
+  rows: readonly Row[],
+  page: number,
+  perPage: number,
+  toItem: (row: Row) => Item | null
+): PlazaPage<Item> {
   const total = rows[0]?.total_count ?? 0;
-  const items = rows
-    .map(toPlazaTopicListItem)
-    .filter((item): item is PlazaTopicListItem => item !== null);
+  const items = rows.map(toItem).filter((item): item is Item => item !== null);
   const start = plazaPageOffset(page, perPage);
 
   return {

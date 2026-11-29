@@ -161,20 +161,24 @@ export async function countPublicReportsByBillIds(
 }
 
 /**
- * 公開レポートをIDから取得（認証不要）
+ * 公開レポートをIDから取得（認証不要）。公開していない・無いレポートなら null
  * 公開条件: is_public_by_admin = true AND is_public_by_user = true
+ *
+ * 議題（AIインタビュー広場）のレポートは、ほかに議題がクローズ済みであることが要る（K6）。呼び出し側で確かめる。
+ *
+ * @param reportId UUID の形であること（呼び出し側で確かめる。uuid 列に別の形を渡すと DB がエラーを返す）
  */
 export async function findPublicReportWithSessionById(reportId: string) {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("interview_report")
     .select(
-      "*, interview_sessions(started_at, completed_at, interview_configs(bill_id))"
+      "*, interview_sessions(started_at, completed_at, interview_configs(bill_id, interview_topic_id))"
     )
     .eq("id", reportId)
     .eq("is_public_by_admin", true)
     .eq("is_public_by_user", true)
-    .single();
+    .maybeSingle();
 
   if (error) {
     throw new Error(

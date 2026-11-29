@@ -65,7 +65,8 @@ export async function updateReportVisibilityAction(
     revalidateTag("public-interview-reports");
     // admin の revalidateTag は admin 内のキャッシュにしか効かない。
     // web の議案一覧が持つ回答数・公開レポートのキャッシュは HTTP 経由で無効化する。
-    // 議題の個別レポートを web に出すのは P10。広場の画面は plaza-topics のタグで読む（P3 で決めたこと）
+    // 議題の個別レポートの公開ページと、議題詳細のレポートの引用リンク（公開した個別レポートへ張る。P10）は、
+    // 広場の画面と同じく plaza-topics のタグで読む（P3 で決めたこと）
     await invalidateWebCache(
       subject.kind === "bill"
         ? [WEB_CACHE_TAGS.PUBLIC_INTERVIEW_REPORTS]
