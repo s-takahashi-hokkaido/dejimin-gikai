@@ -417,6 +417,26 @@ export function closedTopicColumns(
   };
 }
 
+/**
+ * オープン中に運営者が取り下げた議題に必要な列（P11）
+ *
+ * 取り下げた議題は必ずクローズ済みで、オープン中に取り下げたときは、取り下げた日時に closed_reason: withdrawn でクローズしている
+ * （DB の CHECK 制約 interview_topics_withdrawal_requires_closed・interview_topics_withdrawn_close_matches_withdrawal）。
+ * クローズ済みの議題を取り下げた形は、closedTopicColumns に withdrawn_at と withdrawn_reason を足して作る。
+ */
+export function withdrawnTopicColumns(
+  overrides: Partial<InterviewTopicInsert> = {}
+): Partial<InterviewTopicInsert> {
+  const withdrawnAt = new Date().toISOString();
+  return closedTopicColumns({
+    closed_at: withdrawnAt,
+    closed_reason: "withdrawn",
+    withdrawn_at: withdrawnAt,
+    withdrawn_reason: "テストのため取り下げ",
+    ...overrides,
+  });
+}
+
 /** テスト用 interview_topic を作成（既定は下書き） */
 export async function createTestInterviewTopic(
   authorUserId: string | null,

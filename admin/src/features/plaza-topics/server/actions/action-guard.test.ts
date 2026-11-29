@@ -15,9 +15,11 @@ const ACTIONS_DIR = __dirname;
  * 運営者だけが使う Action（議員・出馬者は、自分の議題でも使えない）
  *
  * レポートの再実行を作成者に開くと、不利なレポートを作り直す経路になる（設計思想 2-5）。
+ * 取り下げを作成者に開くと、不利な結果を隠す経路になる（P11）。
  */
 const OPERATOR_ACTIONS: ReadonlySet<string> = new Set([
   "retry-topic-report.ts",
+  "withdraw-topic.ts",
 ]);
 
 /** export した Server Action の本体で、最初に await している式 */

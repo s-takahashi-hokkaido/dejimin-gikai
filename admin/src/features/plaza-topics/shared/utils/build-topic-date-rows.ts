@@ -11,7 +11,12 @@ export type TopicDateRow = {
 export function buildTopicDateRows(
   topic: Pick<
     PlazaTopic,
-    "createdAt" | "updatedAt" | "openedAt" | "closesAt" | "closedAt"
+    | "createdAt"
+    | "updatedAt"
+    | "openedAt"
+    | "closesAt"
+    | "closedAt"
+    | "withdrawnAt"
   >
 ): TopicDateRow[] {
   const rows: { label: string; dateTime: string | null }[] = [
@@ -24,6 +29,8 @@ export function buildTopicDateRows(
       dateTime: topic.closedAt ? null : topic.closesAt,
     },
     { label: "クローズ日時", dateTime: topic.closedAt },
+    // オープン中に取り下げた議題は、取り下げた日時にクローズしている（同じ日時が並ぶ）
+    { label: "取り下げ日時", dateTime: topic.withdrawnAt },
   ];
 
   return rows.flatMap(({ label, dateTime }) =>

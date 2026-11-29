@@ -6,6 +6,7 @@ import {
   createTestInterviewTopic,
   createTestTopicInterviewData,
   openTopicColumns,
+  withdrawnTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadPlazaTopicInterview } from "./load-plaza-topic-interview";
@@ -43,13 +44,8 @@ beforeAll(async () => {
   await create("open", openTopicColumns());
   await create("closed", closedTopicColumns());
   await create("draft", {});
-  await create(
-    "withdrawn",
-    openTopicColumns({
-      withdrawn_at: new Date().toISOString(),
-      withdrawn_reason: "テストのため取り下げ",
-    })
-  );
+  // オープン中に取り下げた議題（取り下げと同時にクローズしている。P11）
+  await create("withdrawn", withdrawnTopicColumns());
   const noConfig = await createTestInterviewTopic(null, openTopicColumns());
   createdTopicIds.push(noConfig.id);
   ids.noConfig = noConfig.id;

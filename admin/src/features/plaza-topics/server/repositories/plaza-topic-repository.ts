@@ -17,6 +17,7 @@ import {
   TOPIC_MUTABLE_STATUSES,
   type TopicActor,
 } from "../../shared/utils/topic-permissions";
+import type { TopicWithdrawalRecords } from "../../shared/utils/topic-withdrawal";
 import type { NormalizedTopicInput } from "../../shared/utils/validate-topic-input";
 
 /** 作成者の現在のプロフィール（下書きの作成者の表示に使う） */
@@ -267,6 +268,62 @@ export async function closeOwnOpenTopic(
     });
   }
   return (data ?? []).length > 0;
+}
+
+/** 取り下げの結果 */
+export type WithdrawTopicOutcome =
+  /** オープン中だったので、取り下げと同時にクローズした（作成者の1枠が空く） */
+  | "withdrawn_and_closed"
+  /** クローズ済みだったので、取り下げの印だけを付けた */
+  | "withdrawn"
+  /** 議題が無いか、下書き・取り下げ済みに変わっていた */
+  | "not_updated";
+
+/**
+ * 運営者が議題を取り下げる（監査ログに実行者と理由が残る。P11）
+ *
+ * オープン中ならクローズも同時に行い、クローズ済みなら取り下げの列だけを書く。
+ * どちらを書くかは、書き込む時点の状態を条件にして決める。読んでから書くまでの間に作成者がクローズした場合や、
+ * 期限切れの自動クローズと重なった場合は、1つ目の書き込み（オープン中が条件）が当たらず、2つ目（クローズ済みが条件）で取り下げる。
+ * どちらの書き込みも、取り下げていないことを条件にするので、同時に2回押しても取り下げは1回だけ（後の方は not_updated）。
+ */
+export async function withdrawPublishedTopic(
+  actor: AuditActor,
+  id: string,
+  records: TopicWithdrawalRecords
+): Promise<WithdrawTopicOutcome> {
+  const supabase = createAuditedAdminClient(actor);
+
+  const { data: closed, error: closeError } = await supabase
+    .from("interview_topics")
+    .update(records.open)
+    .eq("id", id)
+    .eq("status", "open")
+    .is("withdrawn_at", null)
+    .select("id");
+  if (closeError) {
+    throw new Error(
+      `Failed to withdraw open interview topic: ${closeError.message}`,
+      { cause: closeError }
+    );
+  }
+  if ((closed ?? []).length > 0) {
+    return "withdrawn_and_closed";
+  }
+
+  const { data, error } = await supabase
+    .from("interview_topics")
+    .update(records.closed)
+    .eq("id", id)
+    .eq("status", "closed")
+    .is("withdrawn_at", null)
+    .select("id");
+  if (error) {
+    throw new Error(`Failed to withdraw interview topic: ${error.message}`, {
+      cause: error,
+    });
+  }
+  return (data ?? []).length > 0 ? "withdrawn" : "not_updated";
 }
 
 /** オープン中の議題と、その自動クローズの期限（期限切れを探すため。1人1つなので件数は作成者の数まで） */

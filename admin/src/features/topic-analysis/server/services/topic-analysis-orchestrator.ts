@@ -83,7 +83,9 @@ export type TopicAnalysisStart =
   /** 完了したバージョンがある。作り直さない（設計思想 2-5） */
   | { status: "already_completed" }
   /** 自動で試す回数（K9）を使い切った。運営者の再実行を待つ */
-  | { status: "attempts_exhausted" };
+  | { status: "attempts_exhausted" }
+  /** 運営者が議題を取り下げた。レポートは来訪者に出さないので作らない（P11。DB のトリガーでも止める） */
+  | { status: "withdrawn" };
 
 /** 議題を読み、分析に含める回答の締め切り（クローズ日時）を返す。クローズしていなければ例外 */
 async function loadClosedTopic(topicId: string) {
@@ -102,6 +104,7 @@ async function loadClosedTopic(topicId: string) {
  * 議題の論点分析のバージョンを作る（クローズ・自動の再実行・運営者の再実行から呼ぶ。P9）
  *
  * - クローズしていない議題は例外にする（オープン中に分析しない。設計思想 2-5。DB のトリガーでも止める）
+ * - 取り下げた議題には作らない（`withdrawn`。P11。運営者の再実行でも作らない。DB のトリガーでも止める）
  * - 作成中・完了のバージョンがあれば作らない（二重に走らせない・作り直さない。DB の部分ユニークインデックスでも止める）
  * - `mode: "auto"` では、試した回数が上限（K9: 最初の1回と自動の再実行2回）に達していたら作らない
  * - クローズ時点で完了したインタビューが0件なら、バージョンを作らずに `no_responses` を返す
@@ -111,7 +114,10 @@ export async function createTopicAnalysisVersion(
   { mode = "auto" }: { mode?: TopicAnalysisStartMode } = {}
 ): Promise<TopicAnalysisStart> {
   const subject: InterviewSubjectRef = { kind: "topic", id: topicId };
-  const { cutoff } = await loadClosedTopic(topicId);
+  const { topic, cutoff } = await loadClosedTopic(topicId);
+  if (topic.withdrawn_at !== null) {
+    return { status: "withdrawn" };
+  }
 
   const decision = decideTopicAnalysisStart(
     await findVersionStatusesBySubject(subject),
@@ -128,7 +134,18 @@ export async function createTopicAnalysisVersion(
     return { status: "no_responses" };
   }
 
-  const version = await createTopicVersionUnlessActive(topicId);
+  let version: Awaited<ReturnType<typeof createTopicVersionUnlessActive>>;
+  try {
+    version = await createTopicVersionUnlessActive(topicId);
+  } catch (error) {
+    // 確かめてから作るまでの間に取り下げられると、DB のトリガー（guard_topic_analysis_version_subject）が止める。
+    // そのときは例外にせず、確かめた時点で取り下げていた場合と同じ結果にする
+    const latest = await findInterviewTopicForAnalysis(topicId);
+    if (latest && latest.withdrawn_at !== null) {
+      return { status: "withdrawn" };
+    }
+    throw error;
+  }
   if (!version) {
     // 確かめてから作るまでの間に、別の経路が先に作った
     return { status: "in_progress" };

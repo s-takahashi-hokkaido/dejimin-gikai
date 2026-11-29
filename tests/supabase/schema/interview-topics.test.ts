@@ -14,11 +14,12 @@ import {
   createTestInterviewTopic,
   openTopicColumns,
   type TestUser,
+  withdrawnTopicColumns,
 } from "../utils";
 
 /**
  * AIインタビュー広場の議題（interview_topics）と、インタビュー設定・論点分析の議題対応
- * （マイグレーション 20261112210000）。
+ * （マイグレーション 20261112210000。取り下げは 20261129150000）。
  * 設計: docs/20261112_2150_AIインタビュー広場_インタビュー対象の抽象化.md
  */
 
@@ -193,9 +194,9 @@ describe("interview_topics: 状態と日時の整合", () => {
     expect(noClosedAt?.code).toBe(CHECK_VIOLATION);
   });
 
-  it("クローズの理由は manual / expired のどちらか", async () => {
+  it("クローズの理由は manual / expired / withdrawn のどれか", async () => {
     const { error } = await insertTopic(
-      closedTopicColumns({ closed_reason: "withdrawn" })
+      closedTopicColumns({ closed_reason: "deleted" })
     );
     expect(error?.code).toBe(CHECK_VIOLATION);
   });
@@ -431,6 +432,88 @@ describe("interview_topics: 取り下げ", () => {
       withdrawn_reason: "理由",
     });
     expect(error?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("オープン中のまま取り下げた状態にはできない（取り下げるときにクローズする。P11）", async () => {
+    const withdrawal = {
+      withdrawn_at: new Date().toISOString(),
+      withdrawn_reason: "理由",
+    };
+    const { error: insertError } = await insertTopic(
+      openTopicColumns(withdrawal)
+    );
+    expect(insertError?.code).toBe(CHECK_VIOLATION);
+
+    const open = await createTopic(legislatorA.id, openTopicColumns());
+    const { error: updateError } = await adminClient
+      .from("interview_topics")
+      .update(withdrawal)
+      .eq("id", open.id);
+    expect(updateError?.code).toBe(CHECK_VIOLATION);
+  });
+
+  it("オープン中の議題は、取り下げと同時にクローズでき、作成者は次の議題をオープンできる", async () => {
+    const open = await createTopic(legislatorA.id, openTopicColumns());
+    const withdrawnAt = new Date().toISOString();
+
+    const { error } = await adminClient
+      .from("interview_topics")
+      .update({
+        status: "closed",
+        closed_at: withdrawnAt,
+        closed_reason: "withdrawn",
+        withdrawn_at: withdrawnAt,
+        withdrawn_reason: "理由",
+      })
+      .eq("id", open.id);
+    expect(error).toBeNull();
+
+    const { error: nextError } = await insertTopic(openTopicColumns());
+    expect(nextError).toBeNull();
+  });
+
+  it("取り下げでクローズした議題は、取り下げた日時にクローズしている", async () => {
+    const { error: notWithdrawn } = await insertTopic(
+      closedTopicColumns({ closed_reason: "withdrawn" })
+    );
+    expect(notWithdrawn?.code).toBe(CHECK_VIOLATION);
+
+    const { error: otherTime } = await insertTopic(
+      withdrawnTopicColumns({
+        withdrawn_at: new Date(Date.now() - 1000).toISOString(),
+      })
+    );
+    expect(otherTime?.code).toBe(CHECK_VIOLATION);
+
+    const { error } = await insertTopic(withdrawnTopicColumns());
+    expect(error).toBeNull();
+  });
+
+  it("取り下げは取り消せず、日時と理由も変えられない", async () => {
+    const topic = await createTopic(legislatorA.id, withdrawnTopicColumns());
+    const update = (
+      values: Partial<
+        Database["public"]["Tables"]["interview_topics"]["Update"]
+      >
+    ) => adminClient.from("interview_topics").update(values).eq("id", topic.id);
+
+    const { error: undo } = await update({
+      withdrawn_at: null,
+      withdrawn_reason: null,
+    });
+    expect(undo?.code).toBe(CHECK_VIOLATION);
+    const { error: reason } = await update({ withdrawn_reason: "別の理由" });
+    expect(reason?.code).toBe(CHECK_VIOLATION);
+    const { error: at } = await update({
+      withdrawn_at: new Date(Date.now() + 1000).toISOString(),
+    });
+    expect(at?.code).toBe(CHECK_VIOLATION);
+
+    // 取り下げの列が変わらない更新は止めない
+    const { error: same } = await update({
+      withdrawn_reason: topic.withdrawn_reason,
+    });
+    expect(same).toBeNull();
   });
 });
 

@@ -495,7 +495,7 @@ export async function findInterviewTopicForAnalysis(topicId: string) {
 
   const { data, error } = await supabase
     .from("interview_topics")
-    .select("id, title, body_md, status, closed_at")
+    .select("id, title, body_md, status, closed_at, withdrawn_at")
     .eq("id", topicId)
     .maybeSingle();
 

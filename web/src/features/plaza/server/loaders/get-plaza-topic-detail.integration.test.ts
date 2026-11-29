@@ -4,6 +4,7 @@ import {
   closedTopicColumns,
   createTestInterviewTopic,
   openTopicColumns,
+  withdrawnTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPlazaTopicDetail } from "./get-plaza-topic-detail";
@@ -70,7 +71,8 @@ beforeAll(async () => {
     })
   );
   await createTopic("draft", {});
-  await createTopic("withdrawnOpen", openTopicColumns(withdrawal));
+  // オープン中に取り下げた議題は、取り下げと同時にクローズしている（P11）
+  await createTopic("withdrawnOpen", withdrawnTopicColumns());
   await createTopic("withdrawnClosed", closedTopicColumns(withdrawal));
 });
 
@@ -124,7 +126,7 @@ describe("getPlazaTopicDetail", () => {
     expect(await getPlazaTopicDetail(ids.draft)).toBeNull();
   });
 
-  it("取り下げ済みの議題は、オープン中でもクローズ済みでも返さない", async () => {
+  it("取り下げ済みの議題は、オープン中に取り下げたものも、クローズ後に取り下げたものも返さない", async () => {
     expect(await getPlazaTopicDetail(ids.withdrawnOpen)).toBeNull();
     expect(await getPlazaTopicDetail(ids.withdrawnClosed)).toBeNull();
   });

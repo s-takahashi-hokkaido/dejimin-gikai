@@ -8,6 +8,7 @@ import {
   canEditTopic,
   canRetryTopicReport,
   canViewTopic,
+  canViewTopicReport,
   canViewTopicResponses,
   isOwnTopic,
   type TopicActor,
@@ -269,6 +270,23 @@ describe("canViewTopicResponses", () => {
     expect(canViewTopicResponses(LEGISLATOR_A, topic)).toBe(false);
     expect(canViewTopicResponses(LEGISLATOR_B, topic)).toBe(false);
     expect(canViewTopicResponses(CANDIDATE_C, topic)).toBe(false);
+  });
+});
+
+describe("canViewTopicReport", () => {
+  it("取り下げていない議題のレポートは、全ロールが読める（K1）", () => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "closed");
+    for (const reader of [LEGISLATOR_A, LEGISLATOR_B, CANDIDATE_C, OPERATOR]) {
+      expect(canViewTopicReport(reader, topic)).toBe(true);
+    }
+  });
+
+  it("取り下げた議題のレポートは、運営者だけが読める（作成者も読めない）", () => {
+    const topic = responsesTopicOf(LEGISLATOR_A, "closed", WITHDRAWN_AT);
+    expect(canViewTopicReport(OPERATOR, topic)).toBe(true);
+    for (const reader of [LEGISLATOR_A, LEGISLATOR_B, CANDIDATE_C]) {
+      expect(canViewTopicReport(reader, topic)).toBe(false);
+    }
   });
 });
 

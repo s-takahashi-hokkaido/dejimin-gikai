@@ -20,7 +20,9 @@ function describeTopicDate(topic: PlazaTopicSummary): string {
     case "open":
       return `自動クローズの期限: ${formatJstDateTime(topic.closesAt)}`;
     case "closed":
-      return `クローズ: ${formatJstDateTime(topic.closedAt)}`;
+      return topic.withdrawnAt
+        ? `取り下げ: ${formatJstDateTime(topic.withdrawnAt)}`
+        : `クローズ: ${formatJstDateTime(topic.closedAt)}`;
     default:
       return `更新: ${formatJstDateTime(topic.updatedAt)}`;
   }
@@ -36,7 +38,10 @@ function TopicListItem({
   return (
     <li className="rounded-lg border bg-white p-4 transition-colors hover:border-gray-300">
       <div className="flex items-center gap-2">
-        <TopicStatusBadge status={topic.status} />
+        <TopicStatusBadge
+          status={topic.status}
+          withdrawn={topic.withdrawnAt !== null}
+        />
       </div>
       <Link
         href={`/plaza-topics/${topic.id}`}
