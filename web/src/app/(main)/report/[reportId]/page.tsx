@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { siteConfig } from "@/config/site.config";
 import { PublicReportPage } from "@/features/interview-report/server/components/public-report-page";
 import { getPublicReportById } from "@/features/interview-report/server/loaders/get-public-report-by-id";
 import { buildPublicReportMetadata } from "@/features/interview-report/shared/utils/build-public-report-metadata";
+import { env } from "@/lib/env";
+import { resolveDefaultOgImageUrl } from "@/lib/utils/og-image";
 
 interface PublicReportRouteProps {
   params: Promise<{
@@ -23,6 +26,10 @@ export async function generateMetadata({
       },
       stance: data.stance,
       summary: data.summary,
+    },
+    {
+      siteName: siteConfig.siteName,
+      ogImageUrl: resolveDefaultOgImageUrl(env.webUrl),
     }
   );
 }

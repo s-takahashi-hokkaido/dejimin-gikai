@@ -96,10 +96,13 @@ describe("POST /api/plaza-topics/close-expired", () => {
     expect(await statusOf(topic.id)).toBe("open");
   });
 
-  // CI の結合テストは ADMIN_ENABLE_PLAZA を設定しない。手元の .env でオンにしているときは飛ばす
-  it.skipIf(env.plazaEnabled)(
-    "機能フラグがオフなら、認証が通っても何もしない",
-    async () => {
+  it("機能フラグがオフなら、認証が通っても何もしない", async () => {
+    // 手元の .env（.env.example の既定）ではオンなので、REVALIDATE_SECRET と同じくテストの中だけ切り替える。
+    // route は呼ばれた時点の env.plazaEnabled を読む
+    const flags = env as { plazaEnabled: boolean };
+    const original = flags.plazaEnabled;
+    flags.plazaEnabled = false;
+    try {
       const topic = await createExpiredTopic();
 
       const response = await POST(
@@ -109,6 +112,8 @@ describe("POST /api/plaza-topics/close-expired", () => {
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ enabled: false });
       expect(await statusOf(topic.id)).toBe("open");
+    } finally {
+      flags.plazaEnabled = original;
     }
-  );
+  });
 });

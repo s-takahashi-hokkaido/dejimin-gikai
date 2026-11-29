@@ -11,6 +11,7 @@ import {
   openTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { siteConfig } from "@/config/site.config";
 import { loadPublicReportById } from "./get-public-report-by-id";
 import { getReportWithMessages } from "./get-report-with-messages";
 
@@ -184,6 +185,14 @@ describe("loadPublicReportById（/report/[reportId]）", () => {
     expect(
       await loadPublicReportById(reports.closedPublished, PLAZA_OFF)
     ).toBeNull();
+  });
+
+  it("オプションを渡さなければ、本物のフラグ（siteConfig.features.plaza）で判定する", async () => {
+    expect(await loadPublicReportById(reports.closedPublished)).toEqual(
+      await loadPublicReportById(reports.closedPublished, {
+        plazaEnabled: siteConfig.features.plaza,
+      })
+    );
   });
 
   it("議案の公開したレポートは、これまでどおり出す（フラグに関係しない）", async () => {

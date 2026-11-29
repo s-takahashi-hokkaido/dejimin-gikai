@@ -7,6 +7,7 @@ import {
   withdrawnTopicColumns,
 } from "@test-utils/utils";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findPlazaTopicsForSitemap } from "../repositories/plaza-topic-repository";
 import { loadPlazaSitemap } from "./load-plaza-sitemap";
 
 /**
@@ -14,6 +15,7 @@ import { loadPlazaSitemap } from "./load-plaza-sitemap";
  *
  * オープン中・クローズ済みの議題の詳細だけを載せ、下書き・取り下げ済みの議題は載せない。
  * 機能フラグがオフなら何も載せない。
+ * ページを分けて読む処理（キーセット）は、1回に読む行数を小さくして、ページをまたいでも同じ結果になることを確かめる。
  */
 
 const BASE_URL = "https://example.com";
@@ -62,17 +64,17 @@ afterAll(async () => {
 });
 
 describe("loadPlazaSitemap", () => {
-  it("広場トップ・レポート一覧と、オープン中・クローズ済みの議題の詳細を載せる", async () => {
+  it("オープン中・クローズ済みの議題の詳細を載せる（一覧の画面は載せない）", async () => {
     const urls = (await loadPlazaSitemap(BASE_URL, { plazaEnabled: true })).map(
       (entry) => entry.url
     );
 
-    expect(urls.slice(0, 2)).toEqual([
-      "https://example.com/plaza",
-      "https://example.com/plaza/reports",
-    ]);
     expect(urls).toContain(`https://example.com/plaza/${ids.open}`);
     expect(urls).toContain(`https://example.com/plaza/${ids.closed}`);
+    expect(urls).not.toContain("https://example.com/plaza");
+    expect(urls).not.toContain("https://example.com/plaza/reports");
+    // ID の順に読み、同じ議題を2回載せない
+    expect(new Set(urls).size).toBe(urls.length);
   });
 
   it("下書き・取り下げ済みの議題は載せない", async () => {
@@ -89,5 +91,14 @@ describe("loadPlazaSitemap", () => {
     expect(await loadPlazaSitemap(BASE_URL, { plazaEnabled: false })).toEqual(
       []
     );
+  });
+
+  it("少しずつ読んでも、一度に読んだときと同じ議題を、同じ順に重複なく返す（キーセット）", async () => {
+    const all = await findPlazaTopicsForSitemap();
+    const paged = await findPlazaTopicsForSitemap({ pageSize: 2 });
+
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    expect(paged.map((row) => row.id)).toEqual(all.map((row) => row.id));
+    expect(new Set(paged.map((row) => row.id)).size).toBe(paged.length);
   });
 });

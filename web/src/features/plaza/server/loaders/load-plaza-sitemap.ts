@@ -8,17 +8,19 @@ import { findPlazaTopicsForSitemap } from "../repositories/plaza-topic-repositor
  * サイトマップに載せる、AIインタビュー広場の項目を読む
  *
  * 広場の機能フラグがオフなら、何も載せない（広場の画面は 404 になるため）。
+ * 読み込みに失敗しても、ログに残して空にする（議案を含むサイトマップ全体を 500 にしないため）。
  *
  * @param options.plazaEnabled 広場の機能フラグ。既定は siteConfig の値（結合テストで切り替える）
- * @param options.now 一覧の更新日時に使う時刻
  */
 export async function loadPlazaSitemap(
   baseUrl: string,
-  {
-    plazaEnabled = siteConfig.features.plaza,
-    now = new Date(),
-  }: { plazaEnabled?: boolean; now?: Date } = {}
+  { plazaEnabled = siteConfig.features.plaza }: { plazaEnabled?: boolean } = {}
 ): Promise<MetadataRoute.Sitemap> {
   if (!plazaEnabled) return [];
-  return buildPlazaSitemap(baseUrl, await findPlazaTopicsForSitemap(), now);
+  try {
+    return buildPlazaSitemap(baseUrl, await findPlazaTopicsForSitemap());
+  } catch (error) {
+    console.error("[sitemap] Failed to load plaza topics:", error);
+    return [];
+  }
 }

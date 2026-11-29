@@ -14,6 +14,7 @@ import {
 } from "@test-utils/utils";
 import type { LanguageModelUsage } from "ai";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { siteConfig } from "@/config/site.config";
 import { recordChatUsage } from "@/features/chat/server/services/cost-tracker";
 import { ChatError, ChatErrorCode } from "@/features/chat/shared/types/errors";
 import { INTERVIEW_NOT_ACCEPTING_MESSAGE } from "@/features/chat/shared/utils/user-facing-error-message";
@@ -591,6 +592,38 @@ describe("議題へのインタビュー（P7）", () => {
         0
       );
       expect(chatModel.doStreamCalls).toHaveLength(0);
+    });
+
+    it("オプションを渡さなければ、本物のフラグ（siteConfig.features.plaza）で判定する", async () => {
+      // 既定の経路（API・画面が使う）が設定を読むことを、オンでもオフでも同じテストで確かめる
+      const { topic, config } = await createTopic();
+      const session = await createSession(config.id);
+      const ref: InterviewSubjectRef = { kind: "topic", id: topic.id };
+      const configured = { plazaEnabled: siteConfig.features.plaza };
+      const outcome = (promise: Promise<unknown>) =>
+        promise.then(
+          () => "accepted",
+          (error) => (error instanceof ChatError ? error.code : String(error))
+        );
+
+      expect(await outcome(assertConfigAcceptsResponses(config.id))).toBe(
+        await outcome(assertConfigAcceptsResponses(config.id, configured))
+      );
+      expect(await outcome(assertSessionAcceptsResponses(session.id))).toBe(
+        await outcome(assertSessionAcceptsResponses(session.id, configured))
+      );
+      expect(await getInterviewConfigForSubject(ref)).toEqual(
+        await getInterviewConfigForSubject(ref, configured)
+      );
+      expect(await getInterviewSubject(ref)).toEqual(
+        await getInterviewSubject(ref, configured)
+      );
+      // オンとオフで結果が分かれる（上の比較が、フラグの値に意味のある違いを見ている）
+      expect(
+        await outcome(assertConfigAcceptsResponses(config.id, PLAZA_ON))
+      ).not.toBe(
+        await outcome(assertConfigAcceptsResponses(config.id, PLAZA_OFF))
+      );
     });
   });
 

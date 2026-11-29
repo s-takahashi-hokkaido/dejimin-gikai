@@ -3,7 +3,6 @@ import type { PlazaSitemapTopicRow } from "../types/plaza-topic";
 import { buildPlazaSitemap, isPlazaSitemapTopic } from "./build-plaza-sitemap";
 
 const BASE_URL = "https://example.com";
-const NOW = new Date("2026-11-29T00:00:00.000Z");
 
 function row(
   overrides: Partial<PlazaSitemapTopicRow> = {}
@@ -56,38 +55,21 @@ describe("isPlazaSitemapTopic", () => {
 });
 
 describe("buildPlazaSitemap", () => {
-  it("広場トップとレポート一覧を、seed を付けない URL で載せる", () => {
-    expect(buildPlazaSitemap(BASE_URL, [], NOW)).toEqual([
-      {
-        url: "https://example.com/plaza",
-        lastModified: NOW,
-        changeFrequency: "daily",
-        priority: 0.8,
-      },
-      {
-        url: "https://example.com/plaza/reports",
-        lastModified: NOW,
-        changeFrequency: "daily",
-        priority: 0.7,
-      },
-    ]);
+  it("議題が無ければ何も載せない（広場トップとレポート一覧は、seed の URL へ移すので載せない）", () => {
+    expect(buildPlazaSitemap(BASE_URL, [])).toEqual([]);
   });
 
   it("来訪者に見せる議題の詳細を、更新日時つきで載せる", () => {
-    const entries = buildPlazaSitemap(
-      BASE_URL,
-      [
+    expect(
+      buildPlazaSitemap(BASE_URL, [
         row({ id: "00000000-0000-4000-8000-000000000001" }),
         row({
           id: "00000000-0000-4000-8000-000000000002",
           status: "closed",
           updated_at: "2026-11-20T00:00:00.000Z",
         }),
-      ],
-      NOW
-    );
-
-    expect(entries.slice(2)).toEqual([
+      ])
+    ).toEqual([
       {
         url: "https://example.com/plaza/00000000-0000-4000-8000-000000000001",
         lastModified: new Date("2026-11-28T04:00:00.000Z"),
@@ -104,25 +86,17 @@ describe("buildPlazaSitemap", () => {
   });
 
   it("下書き・取り下げ済みの議題と、インタビューの画面は載せない", () => {
-    const urls = buildPlazaSitemap(
-      BASE_URL,
-      [
-        row({ id: "draft", status: "draft", opened_at: null, closes_at: null }),
-        row({
-          id: "withdrawn",
-          status: "closed",
-          withdrawn_at: "2026-11-29T00:00:00.000Z",
-        }),
-        row({ id: "visible" }),
-      ],
-      NOW
-    ).map((entry) => entry.url);
+    const urls = buildPlazaSitemap(BASE_URL, [
+      row({ id: "draft", status: "draft", opened_at: null, closes_at: null }),
+      row({
+        id: "withdrawn",
+        status: "closed",
+        withdrawn_at: "2026-11-29T00:00:00.000Z",
+      }),
+      row({ id: "visible" }),
+    ]).map((entry) => entry.url);
 
-    expect(urls).toEqual([
-      "https://example.com/plaza",
-      "https://example.com/plaza/reports",
-      "https://example.com/plaza/visible",
-    ]);
+    expect(urls).toEqual(["https://example.com/plaza/visible"]);
     expect(urls.some((url) => url.includes("/interview"))).toBe(false);
   });
 });

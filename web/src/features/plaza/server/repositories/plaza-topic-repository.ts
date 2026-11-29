@@ -69,23 +69,29 @@ export async function findPublishedPlazaTopicById(
   return data;
 }
 
-/** PostgREST が1回に返す行数の上限（既定の max-rows）。これを超える分はページを分けて読む */
-const SITEMAP_PAGE_SIZE = 1000;
+/** サイトマップのために1回に読む行数（PostgREST の既定の max-rows 以下にする） */
+const SITEMAP_PAGE_SIZE = 500;
 
 /**
  * サイトマップに載せる議題（オープン中・クローズ済みで、取り下げていない）を、すべて引く
  *
  * 本文は読まない。作成者の写しが無い議題などを除く判定は、呼び出し側（`isPlazaSitemapTopic`）でも行う。
- * クローズ済みの議題は増え続けるので、1000件ずつ ID の順に読む。
+ * クローズ済みの議題は増え続けるので、ID の順に、前のページの最後の ID より後ろを読む（キーセット）。
+ * 位置（offset）で読むと、読んでいる間にオープン・取り下げがあると行がずれて、重複や抜けが出るため。空のページで終える。
+ *
+ * @param options.pageSize 1回に読む行数（結合テストで小さくして、ページをまたぐ読み方を確かめる）
  */
-export async function findPlazaTopicsForSitemap(): Promise<
-  PlazaSitemapTopicRow[]
-> {
+export async function findPlazaTopicsForSitemap({
+  pageSize = SITEMAP_PAGE_SIZE,
+}: {
+  pageSize?: number;
+} = {}): Promise<PlazaSitemapTopicRow[]> {
   const supabase = createAdminClient();
   const rows: PlazaSitemapTopicRow[] = [];
+  let lastId: string | null = null;
 
-  for (let from = 0; ; from += SITEMAP_PAGE_SIZE) {
-    const { data, error } = await supabase
+  for (;;) {
+    let query = supabase
       .from("interview_topics")
       .select(
         "id, status, opened_at, closes_at, withdrawn_at, author_display_name, updated_at"
@@ -93,16 +99,21 @@ export async function findPlazaTopicsForSitemap(): Promise<
       .in("status", PLAZA_VISIBLE_TOPIC_STATUSES)
       .is("withdrawn_at", null)
       .order("id")
-      .range(from, from + SITEMAP_PAGE_SIZE - 1);
+      .limit(pageSize);
+    if (lastId) {
+      query = query.gt("id", lastId);
+    }
+    const { data, error } = await query;
 
     if (error) {
       throw new Error(
         `Failed to list plaza topics for sitemap: ${error.message}`
       );
     }
-    rows.push(...data);
-    if (data.length < SITEMAP_PAGE_SIZE) {
+    if (data.length === 0) {
       return rows;
     }
+    rows.push(...data);
+    lastId = data[data.length - 1].id;
   }
 }
