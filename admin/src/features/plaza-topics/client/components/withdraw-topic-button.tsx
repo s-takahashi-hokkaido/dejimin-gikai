@@ -2,7 +2,7 @@
 
 import { Ban } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { type MouseEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -34,6 +34,7 @@ type WithdrawTopicButtonProps = {
  *
  * 取り下げは取り消せないので、来訪者の画面から消えること・取り消せないこと・理由が残ることを必ず示す。
  * 理由が空のうちは取り下げられない（Server Action でも確かめる）。
+ * 失敗したときは、書いた理由を見直して押し直せるよう、ダイアログを開いたままにする。
  */
 export function WithdrawTopicButton({
   topicId,
@@ -42,11 +43,14 @@ export function WithdrawTopicButton({
 }: WithdrawTopicButtonProps) {
   const router = useRouter();
   const reasonId = useId();
+  const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const canSubmit = reason.trim() !== "" && !isSubmitting;
 
-  async function handleWithdraw() {
+  async function handleWithdraw(event: MouseEvent<HTMLButtonElement>) {
+    // 押した時点で閉じず、結果を待ってから閉じる
+    event.preventDefault();
     setIsSubmitting(true);
     try {
       const result = await withdrawTopic({ id: topicId, reason });
@@ -57,6 +61,7 @@ export function WithdrawTopicButton({
       }
       // 成功したら、画面が更新されるまでボタンを押せないままにする（もう一度押して失敗を見せないため）
       toast.success("議題を取り下げました");
+      setOpen(false);
       router.refresh();
     } catch (error) {
       console.error("Withdraw topic error:", error);
@@ -66,7 +71,15 @@ export function WithdrawTopicButton({
   }
 
   return (
-    <AlertDialog>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        // 送っている間は閉じさせない
+        if (!isSubmitting) {
+          setOpen(next);
+        }
+      }}
+    >
       <AlertDialogTrigger asChild>
         <Button
           variant="outline"
@@ -119,13 +132,15 @@ export function WithdrawTopicButton({
           </p>
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>キャンセル</AlertDialogCancel>
+          <AlertDialogCancel disabled={isSubmitting}>
+            キャンセル
+          </AlertDialogCancel>
           <AlertDialogAction
             onClick={handleWithdraw}
             disabled={!canSubmit}
             className="bg-red-600 hover:bg-red-700"
           >
-            取り下げる
+            {isSubmitting ? "取り下げ中..." : "取り下げる"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

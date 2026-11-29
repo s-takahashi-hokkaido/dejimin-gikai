@@ -134,7 +134,18 @@ export async function createTopicAnalysisVersion(
     return { status: "no_responses" };
   }
 
-  const version = await createTopicVersionUnlessActive(topicId);
+  let version: Awaited<ReturnType<typeof createTopicVersionUnlessActive>>;
+  try {
+    version = await createTopicVersionUnlessActive(topicId);
+  } catch (error) {
+    // 確かめてから作るまでの間に取り下げられると、DB のトリガー（guard_topic_analysis_version_subject）が止める。
+    // そのときは例外にせず、確かめた時点で取り下げていた場合と同じ結果にする
+    const latest = await findInterviewTopicForAnalysis(topicId);
+    if (latest && latest.withdrawn_at !== null) {
+      return { status: "withdrawn" };
+    }
+    throw error;
+  }
   if (!version) {
     // 確かめてから作るまでの間に、別の経路が先に作った
     return { status: "in_progress" };

@@ -24,7 +24,19 @@
 alter table public.interview_topics
   drop constraint interview_topics_closed_reason_check,
   add constraint interview_topics_closed_reason_check
-    check (closed_reason in ('manual', 'expired', 'withdrawn')),
+    check (closed_reason in ('manual', 'expired', 'withdrawn'));
+
+-- これまでの制約では、オープン中のまま取り下げた行を作れた（管理画面には取り下げの操作が無かったので、あるとすれば SQL で直接書いたもの）。
+-- 下の制約を足す前に、取り下げた日時にクローズした形へそろえる（変更履歴には「直接操作」として残る）
+update public.interview_topics
+set
+  status = 'closed',
+  closed_at = withdrawn_at,
+  closed_reason = 'withdrawn'
+where status = 'open'
+  and withdrawn_at is not null;
+
+alter table public.interview_topics
   -- 下書きに加えて、オープン中の議題も取り下げた状態にしない（取り下げるときにクローズする）
   drop constraint interview_topics_withdrawal_not_draft,
   add constraint interview_topics_withdrawal_requires_closed
