@@ -32,7 +32,8 @@ export type PlazaTopicDisclosure = {
  * - 対象は subjectFromTopic（議題の問いと本文。作成者の名前・会派は含まない。D3 §2-2）
  * - モードは loop に固定（D3 §4-1。設定が bulk でも loop の文面を使う。resolveInterviewMode と同じ）
  * - 対話のモデルは設定の chat_model、無ければ既定。要約は固定のモデル
- * - インタビューを始めた時点の形にする（聞いた質問なし・残り時間なし。議案の開示ページと同じ）
+ * - インタビューを始めた時点の形にする（聞いた質問なし。残りの目安時間は設定の estimated_duration。
+ *   実際のチャットは開始直後に estimated_duration 分を残り時間として渡すので、時間の進行の指示も含めてそろえる）
  */
 export function buildPlazaTopicDisclosure({
   topic,
@@ -40,7 +41,10 @@ export function buildPlazaTopicDisclosure({
   questions,
 }: {
   topic: { id: string; title: string; bodyMd: string };
-  config: NonNullable<InterviewConfig> & { chat_model?: string | null };
+  config: NonNullable<InterviewConfig> & {
+    chat_model?: string | null;
+    estimated_duration?: number | null;
+  };
   questions: InterviewQuestion[];
 }): PlazaTopicDisclosure {
   const subject = subjectFromTopic({
@@ -59,7 +63,7 @@ export function buildPlazaTopicDisclosure({
       questions,
       currentStage: "chat",
       askedQuestionIds: new Set(),
-      remainingMinutes: null,
+      remainingMinutes: config.estimated_duration ?? null,
     }),
     summaryPrompt: buildSummarySystemPrompt({
       subject,

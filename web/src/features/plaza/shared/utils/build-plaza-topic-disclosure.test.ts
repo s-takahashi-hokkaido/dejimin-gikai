@@ -35,6 +35,7 @@ const config = {
   knowledge_source: null,
   mode: "loop",
   chat_model: null,
+  estimated_duration: 10,
 };
 
 describe("buildPlazaTopicDisclosure", () => {
@@ -70,7 +71,7 @@ describe("buildPlazaTopicDisclosure", () => {
         questions,
         currentStage: "chat",
         askedQuestionIds: new Set(),
-        remainingMinutes: null,
+        remainingMinutes: 10,
       })
     );
     expect(disclosure.summaryPrompt).toBe(
@@ -80,6 +81,19 @@ describe("buildPlazaTopicDisclosure", () => {
         messages: [],
       })
     );
+  });
+
+  it("残りの目安時間は設定の estimated_duration（実際のチャットの開始直後と同じ）。無ければ時間の指示を出さない", () => {
+    expect(
+      buildPlazaTopicDisclosure({ topic, config, questions }).systemPrompt
+    ).toContain("残り目安時間: 約10分");
+    expect(
+      buildPlazaTopicDisclosure({
+        topic,
+        config: { ...config, estimated_duration: null },
+        questions,
+      }).systemPrompt
+    ).not.toContain("残り目安時間");
   });
 
   it("設定が bulk でも、議題は loop の文面を使う（D3 §4-1）", () => {
