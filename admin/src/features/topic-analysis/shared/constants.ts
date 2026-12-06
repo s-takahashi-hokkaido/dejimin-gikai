@@ -1,5 +1,3 @@
-import { AI_MODELS } from "@/lib/ai/models";
-
 /** バッチあたりの意見数 */
 export const TOPIC_ANALYSIS_BATCH_SIZE = 100;
 
@@ -9,8 +7,8 @@ export const TOPIC_ANALYSIS_MAX_CONCURRENCY = 10;
 /** トピックあたりの代表意見数上限 */
 export const TOPIC_ANALYSIS_MAX_REPRESENTATIVES = 5;
 
-/** トピック解析で使用するモデル */
-export const TOPIC_ANALYSIS_MODEL = AI_MODELS.gpt5_mini;
+/** トピック解析で使用するモデル（実体は @dejimin-gikai/shared/ai/models。web の情報開示ページでも名前を出す） */
+export { TOPIC_ANALYSIS_MODEL } from "@/lib/ai/models";
 
 /** 解析パイプラインの全ステップ数 */
 export const ANALYSIS_TOTAL_STEPS = 7;

@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/config/site.config";
 import { InterviewActionButtons } from "@/features/interview-config/client/components/interview-action-buttons";
 import {
-  type InterviewFeature,
   InterviewDurationSection,
+  type InterviewFeature,
   InterviewFeatureList,
   InterviewThemesSection,
 } from "@/features/interview-config/client/components/interview-lp-sections";
@@ -17,6 +17,7 @@ import { topicInterviewNotices } from "@/features/interview-config/shared/utils/
 import {
   getInterviewReportCompleteLink,
   getSubjectDetailLink,
+  getSubjectInterviewDisclosureLink,
 } from "@/features/interview-config/shared/utils/interview-links";
 import { InterviewStatusBadge } from "@/features/interview-session/client/components/interview-status-badge";
 import {
@@ -36,7 +37,8 @@ import { loadPlazaTopicInterview } from "../loaders/load-plaza-topic-interview";
  * - 作成者（名前と会派、候補者はその旨）を必ず出す（設計思想 2-2）
  * - 注意事項に、議員・候補者（議題の作成者に限らない）が回答を読むことと、
  *   受付が終わると回答の要約が自動で公開されることを書く（実装タスク分割 P7・D3 §4-4）
- * - プロンプトの情報開示へのリンクは出さない。議題のインタビュー設定を来訪者に公開するかは、初版では決めていない（D3 §9）
+ * - 注意事項の下に、AIインタビューに関する情報開示（プロンプトの全文と集約レポートの作り方）へのリンクを出す。
+ *   質問は作成者が決めるので、どう聞いているかを回答の前に確かめられるようにする（設計思想 2-2。D3 §9 の論点を、出す側で決めた）
  * - クローズ済みなら、開始・再開・やり直しのボタンを出さず「受付を終了しました」と出す
  *
  * 下書き・取り下げ済み・無い議題は 404。
@@ -71,6 +73,14 @@ export async function PlazaTopicInterviewLPPage({
         />
         <InterviewThemesSection themes={config.themes} />
         <Notices />
+        <div className="w-full max-w-[370px] mx-auto">
+          <Link
+            href={getSubjectInterviewDisclosureLink(subject)}
+            className="text-xs text-black leading-[1.83] underline underline-offset-2 hover:opacity-70 transition-opacity"
+          >
+            AIインタビューに関する情報開示
+          </Link>
+        </div>
         <div className="flex flex-col w-full max-w-[370px] mx-auto space-y-4">
           {/* 受付終了の案内は見出しの下に1回だけ出す。下には戻るボタンだけを置く */}
           {accepting && (

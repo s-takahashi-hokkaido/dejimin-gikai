@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import {
   getSubjectDetailLink,
+  getSubjectInterviewDisclosureLink,
   getSubjectInterviewLPLink,
 } from "@/features/interview-config/shared/utils/interview-links";
 import type { PlazaTopicDetail } from "../types/plaza-topic";
@@ -78,5 +79,36 @@ export function buildPlazaTopicInterviewMetadata(
     },
     openGraph: { ...base.openGraph, title },
     twitter: { ...base.twitter, title },
+  };
+}
+
+/**
+ * 議題のAIインタビューの情報開示ページ（/plaza/[topicId]/interview/disclosure）のメタデータ
+ *
+ * 説明に作成者を入れる（誰の問いについての開示かが分かるように。設計思想 2-2）。canonical はこのページ。
+ */
+export function buildPlazaTopicDisclosureMetadata(
+  topic: PlazaTopicDetail | null,
+  site: { siteName: string; ogImageUrl: string }
+): Metadata {
+  const base = buildPlazaTopicMetadata(topic, site);
+  if (!topic) {
+    return base;
+  }
+
+  const title = `AIインタビューに関する情報開示 - ${topic.title} | AIインタビュー広場 | ${site.siteName}`;
+  const description = `${formatPlazaTopicAuthor(topic.author)}が出した問いについての、AIインタビューの透明性および技術仕様に関する開示事項です。`;
+  return {
+    ...base,
+    title,
+    description,
+    alternates: {
+      canonical: getSubjectInterviewDisclosureLink({
+        kind: "topic",
+        id: topic.id,
+      }),
+    },
+    openGraph: { ...base.openGraph, title, description },
+    twitter: { ...base.twitter, title, description },
   };
 }

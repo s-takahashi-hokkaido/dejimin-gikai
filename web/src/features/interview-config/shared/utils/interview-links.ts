@@ -99,6 +99,21 @@ export function getSubjectInterviewChatLink(
 }
 
 /**
+ * インタビューの対象のAIインタビュー情報開示ページへのリンクを取得
+ *
+ * 議案は getInterviewDisclosureLink と同じ。議題は `/plaza/[topicId]/interview/disclosure`
+ */
+export function getSubjectInterviewDisclosureLink(
+  subject: InterviewSubjectRef,
+  previewToken?: string
+): string {
+  if (subject.kind === "bill") {
+    return getInterviewDisclosureLink(subject.id, previewToken);
+  }
+  return `/plaza/${subject.id}/interview/disclosure`;
+}
+
+/**
  * インタビュー完了レポートページへのリンクを取得
  */
 export function getInterviewReportCompleteLink(reportId: string): string {

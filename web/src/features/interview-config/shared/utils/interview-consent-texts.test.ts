@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   interviewConsentItems,
   publicConsentTexts,
+  topicDisclosureDataHandlingItems,
   topicInterviewNotices,
 } from "./interview-consent-texts";
 
@@ -87,6 +88,33 @@ describe("publicConsentTexts", () => {
     );
     expect(texts.privateNote).toContain(
       "レポート（すべての回答の要約）の材料になります"
+    );
+  });
+});
+
+describe("topicDisclosureDataHandlingItems", () => {
+  const texts = topicDisclosureDataHandlingItems(council).map(
+    (item) => item.text
+  );
+
+  it("同意事項と同じ文面で、議員・候補者が読むこと・自動公開・個別の公開を書く", () => {
+    const consent = interviewConsentItems("topic", council);
+
+    // 回答を読む人・OpenAI への送信は、同意事項と1文字も変えない
+    expect(texts).toContain(consent[0]);
+    expect(texts).toContain(consent[3]);
+    // 自動公開と個別の公開は、同意事項の文で始める
+    expect(texts.some((text) => text.startsWith(consent[1]))).toBe(true);
+    expect(texts.some((text) => text.startsWith(consent[2]))).toBe(true);
+  });
+
+  it("レポートに原文は載らず、作成者は編集・非公開にできないことを書く", () => {
+    const report = texts.find((text) =>
+      text.includes("自動でこのサイトに公開")
+    );
+    expect(report).toContain("回答の原文は載りません");
+    expect(report).toContain(
+      "議題を出した人は、レポートを編集することも、非公開にすることもできません。"
     );
   });
 });

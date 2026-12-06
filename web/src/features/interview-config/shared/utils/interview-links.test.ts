@@ -4,11 +4,13 @@ import {
   getBillDetailLink,
   getInterviewChatLink,
   getInterviewChatLogLink,
+  getInterviewDisclosureLink,
   getInterviewLPLink,
   getInterviewReportCompleteLink,
   getPublicReportLink,
   getSubjectDetailLink,
   getSubjectInterviewChatLink,
+  getSubjectInterviewDisclosureLink,
   getSubjectInterviewLPLink,
 } from "./interview-links";
 
@@ -87,6 +89,9 @@ describe("インタビューの対象からのリンク", () => {
       expect(getSubjectInterviewChatLink(bill, token)).toBe(
         getInterviewChatLink("bill-123", token)
       );
+      expect(getSubjectInterviewDisclosureLink(bill, token)).toBe(
+        getInterviewDisclosureLink("bill-123", token)
+      );
     }
   });
 
@@ -98,6 +103,9 @@ describe("インタビューの対象からのリンク", () => {
       );
       expect(getSubjectInterviewChatLink(topic, token)).toBe(
         "/plaza/topic-456/interview/chat"
+      );
+      expect(getSubjectInterviewDisclosureLink(topic, token)).toBe(
+        "/plaza/topic-456/interview/disclosure"
       );
     }
   });

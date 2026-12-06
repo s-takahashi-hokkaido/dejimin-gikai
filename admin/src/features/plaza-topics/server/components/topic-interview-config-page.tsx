@@ -54,6 +54,10 @@ export async function TopicInterviewConfigPage({
           が扱うテーマと質問を決めます。「AIで設定を生成」で AI
           と対話して作り、テーマと質問の欄で直せます。回答が始まると変更できなくなります。
         </p>
+        <p className="mt-2 text-sm text-gray-600">
+          テーマ・質問・フォローアップ指針は、AI
+          への指示（プロンプト）の全文として、来訪者向けの「AIインタビューに関する情報開示」のページで公開されます。
+        </p>
       </div>
 
       <TopicInterviewConfigEditor
