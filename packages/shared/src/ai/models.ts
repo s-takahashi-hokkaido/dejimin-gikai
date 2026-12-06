@@ -40,6 +40,13 @@ export const DEFAULT_INTERVIEW_CHAT_MODEL = AI_MODELS.gpt5_mini;
 export const INTERVIEW_SUMMARY_MODEL = AI_MODELS.gpt5_mini;
 
 /**
+ * 論点分析（議案の論点分析と、AIインタビュー広場の議題の集約レポート）で使うモデル
+ *
+ * admin が分析に使い、web は議題の情報開示ページ（/plaza/[topicId]/interview/disclosure）で名前を出す。
+ */
+export const TOPIC_ANALYSIS_MODEL = AI_MODELS.gpt5_mini;
+
+/**
  * 構造化出力（Output.object / generateObject）で OpenAI に渡す providerOptions
  *
  * `@ai-sdk/openai` は既定で strict モードの JSON Schema を送るが、strict モードは

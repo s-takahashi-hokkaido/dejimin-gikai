@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlazaTopicDetail } from "../types/plaza-topic";
 import {
+  buildPlazaTopicDisclosureMetadata,
   buildPlazaTopicInterviewMetadata,
   buildPlazaTopicMetadata,
 } from "./build-plaza-topic-metadata";
@@ -123,6 +124,46 @@ describe("buildPlazaTopicInterviewMetadata", () => {
 
   it("議題が無ければ、議題詳細と同じ「見つかりません」", () => {
     expect(buildPlazaTopicInterviewMetadata(null, SITE)).toEqual(
+      buildPlazaTopicMetadata(null, SITE)
+    );
+  });
+});
+
+describe("buildPlazaTopicDisclosureMetadata", () => {
+  it("タイトルに「情報開示」と議題名を入れ、canonical は情報開示ページ", () => {
+    const metadata = buildPlazaTopicDisclosureMetadata(topic(), SITE);
+    const title =
+      "AIインタビューに関する情報開示 - 冬の除雪について | AIインタビュー広場 | デジ民議会";
+
+    expect(metadata.title).toBe(title);
+    expect(metadata.alternates?.canonical).toBe(
+      "/plaza/00000000-0000-4000-8000-000000000001/interview/disclosure"
+    );
+    expect(metadata.openGraph?.title).toBe(title);
+    expect(metadata.twitter?.title).toBe(title);
+  });
+
+  it("説明に作成者を入れる（候補者は「候補者」）", () => {
+    const expected =
+      "札幌花子（候補者）が出した問いについての、AIインタビューの透明性および技術仕様に関する開示事項です。";
+    const metadata = buildPlazaTopicDisclosureMetadata(
+      topic({
+        author: {
+          displayName: "札幌花子",
+          role: "candidate",
+          factionName: null,
+        },
+      }),
+      SITE
+    );
+
+    expect(metadata.description).toBe(expected);
+    expect(metadata.openGraph?.description).toBe(expected);
+    expect(metadata.twitter?.description).toBe(expected);
+  });
+
+  it("議題が無ければ、議題詳細と同じ「見つかりません」", () => {
+    expect(buildPlazaTopicDisclosureMetadata(null, SITE)).toEqual(
       buildPlazaTopicMetadata(null, SITE)
     );
   });

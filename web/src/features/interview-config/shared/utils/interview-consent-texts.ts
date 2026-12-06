@@ -68,6 +68,40 @@ export function topicInterviewNotices(texts: CouncilTexts): string[] {
   ];
 }
 
+/** 情報開示ページの「回答データの取り扱い」の1項目 */
+export type DisclosureDataHandlingItem = {
+  label: string;
+  text: string;
+};
+
+/**
+ * 議題のAIインタビューの情報開示ページの「回答データの取り扱い」
+ *
+ * 同意事項・説明ページと同じ文面を使い、ずれないようにする。
+ * 集約レポートに載るのは AI の要約で、回答の原文は載せない（実装タスク分割 P10。プライバシーポリシー第7条）。
+ * 個別の結果ページは、本人と運営者の両方が公開したものだけを、受付が終わった後に出す（K6）。
+ */
+export function topicDisclosureDataHandlingItems(
+  texts: CouncilTexts
+): DisclosureDataHandlingItem[] {
+  return [
+    {
+      label: "AI学習への非利用",
+      text: "入力されたデータがAIモデルの学習に再利用されることはありません。",
+    },
+    { label: "外部への送信", text: OPENAI_NOTICE },
+    { label: "回答を読む人", text: topicResponseReadersNotice(texts) },
+    {
+      label: "レポートの自動公開",
+      text: `${TOPIC_AUTO_PUBLISH_NOTICE}公開を許可しなかった回答も、要約の材料になります。レポートに載るのはAIの要約で、回答の原文は載りません。議題を出した人は、レポートを編集することも、非公開にすることもできません。`,
+    },
+    {
+      label: "結果ページの公開",
+      text: `${TOPIC_INDIVIDUAL_REPORT_NOTICE}公開を許可しなかった場合、あなたの結果ページは公開されません。`,
+    },
+  ];
+}
+
 type PublicConsentTexts = {
   /** サイト名（siteConfig.siteName） */
   siteName: string;

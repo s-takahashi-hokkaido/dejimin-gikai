@@ -555,6 +555,22 @@ describe("議題の個別レポート（D3 §5-1）", () => {
     expect(jsonSchema.required).toContain("stance");
   });
 
+  it("LLM に渡す JSON スキーマに「議案」が残らない（説明も議題の文面にする）", () => {
+    const jsonSchema = JSON.stringify(
+      z.toJSONSchema(topicInterviewReportSchema)
+    );
+    expect(jsonSchema).not.toContain("議案");
+    expect(jsonSchema).toContain(
+      "影響度（0-100）- 議題に関わる暮らしや地域・社会への影響について言及があるか"
+    );
+  });
+
+  it("議案のスキーマの説明は変えない", () => {
+    expect(interviewReportSchema.shape.scores.shape.impact.description).toBe(
+      "影響度（0-100）- 議案が与える市民生活や行政運営への影響について言及があるか"
+    );
+  });
+
   it("議題の summary 出力は、クライアントのスキーマ（変えていない）で読める", () => {
     const output = topicInterviewChatWithReportSchema.parse({
       text: "まとめです",

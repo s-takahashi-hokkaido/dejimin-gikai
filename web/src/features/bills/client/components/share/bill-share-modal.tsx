@@ -1,7 +1,7 @@
 "use client";
 
-import type { MouseEvent, KeyboardEvent } from "react";
 import Image from "next/image";
+import type { KeyboardEvent, MouseEvent } from "react";
 import {
   shareNative,
   shareOnFacebook,
@@ -16,6 +16,10 @@ interface BillShareModalProps {
   shareMessage: string;
   shareUrl: string;
   thumbnailUrl?: string | null;
+  /** モーダルの見出し。省略すると議案の文言（AIインタビュー広場の議題で差し替える） */
+  title?: string;
+  /** SNS アイコンの上の一言。省略すると議案の文言 */
+  lead?: string;
 }
 
 export function BillShareModal({
@@ -24,6 +28,8 @@ export function BillShareModal({
   shareMessage,
   shareUrl,
   thumbnailUrl,
+  title = "記事を共有する",
+  lead = "シェアして市議会の議論をオープンに",
 }: BillShareModalProps) {
   if (!isOpen) return null;
 
@@ -85,7 +91,7 @@ export function BillShareModal({
       <div className="bg-white rounded-2xl p-7 w-[370px] max-w-full flex flex-col items-center gap-9">
         {/* タイトル */}
         <h2 className="text-xl font-bold text-gray-800 text-center w-full">
-          記事を共有する
+          {title}
         </h2>
 
         {/* サムネイル画像エリア */}
@@ -103,7 +109,7 @@ export function BillShareModal({
         {/* シェアセクション */}
         <div className="flex flex-col items-center gap-4 w-full">
           <p className="text-base font-bold text-gray-800 text-center">
-            シェアして市議会の議論をオープンに
+            {lead}
           </p>
 
           {/* SNSアイコン */}

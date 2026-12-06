@@ -10,12 +10,18 @@ interface BillShareButtonsClientProps {
   shareMessage: string;
   shareUrl: string;
   thumbnailUrl?: string | null;
+  /** 共有ボタンとモーダルの見出し。省略すると議案の文言（AIインタビュー広場の議題で差し替える） */
+  shareLabel?: string;
+  /** モーダルの SNS アイコンの上の一言。省略すると議案の文言 */
+  shareLead?: string;
 }
 
 export function BillShareButtonsClient({
   shareMessage,
   shareUrl,
   thumbnailUrl,
+  shareLabel = "記事を共有する",
+  shareLead,
 }: BillShareButtonsClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -46,7 +52,7 @@ export function BillShareButtonsClient({
             height={28}
             className="shrink-0"
           />
-          記事を共有する
+          {shareLabel}
         </Button>
         <Button
           variant="outline"
@@ -71,6 +77,8 @@ export function BillShareButtonsClient({
         shareMessage={shareMessage}
         shareUrl={shareUrl}
         thumbnailUrl={thumbnailUrl}
+        title={shareLabel}
+        lead={shareLead}
       />
     </>
   );

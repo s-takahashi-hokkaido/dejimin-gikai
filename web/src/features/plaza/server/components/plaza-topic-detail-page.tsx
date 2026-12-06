@@ -13,6 +13,7 @@ import { getPlazaTopicDetail } from "../loaders/get-plaza-topic-detail";
 import { getPlazaTopicReport } from "../loaders/get-plaza-topic-report";
 import { PlazaTopicDetailHeader } from "./plaza-topic-detail-header";
 import { PlazaTopicReportSection } from "./plaza-topic-report-section";
+import { PlazaTopicShareButtons } from "./plaza-topic-share-buttons";
 
 /**
  * 議題詳細（/plaza/[topicId]。機能設計 §4-2・§4-5）
@@ -20,6 +21,7 @@ import { PlazaTopicReportSection } from "./plaza-topic-report-section";
  * - タイトル・作成者・受付の日付・本文と、オープン中ならインタビューの開始ボタンを出す
  * - 本文は議案詳細と同じ parseMarkdown と同じ見た目で出す。議案専用の要素は差し込まない
  * - クローズ済みなら開始ボタンを出さず、本文の下にレポートを出す（P10）
+ * - 最後に、議案詳細と同じ「共有する」「問題を報告する」を出す（問題の報告は、運営者による取り下げ（P11）の窓口）
  * - 下書き・取り下げ済み・無い議題は 404
  */
 export async function PlazaTopicDetailPage({ topicId }: { topicId: string }) {
@@ -51,6 +53,10 @@ export async function PlazaTopicDetailPage({ topicId }: { topicId: string }) {
 
       {acceptsResponses && <InterviewInvitation topicId={topic.id} />}
       {report && <PlazaTopicReportSection topic={topic} report={report} />}
+
+      <div className="my-8">
+        <PlazaTopicShareButtons topic={topic} />
+      </div>
     </Container>
   );
 }

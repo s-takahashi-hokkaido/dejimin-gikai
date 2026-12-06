@@ -98,9 +98,17 @@ export type InterviewReportData = z.infer<typeof interviewReportSchema>;
  */
 export const topicInterviewReportSchema = interviewReportSchema.extend({
   stance: z.null().describe("議題では賛否を出さない。必ず null"),
-  scores: interviewReportSchema.shape.scores.describe(
-    "インタビューを「議題についての検討の参考資料」として評価したスコア"
-  ),
+  // 影響度の観点は、要約のプロンプト（build-summary-system-prompt.ts の議題の文面）とそろえる。
+  // 議案の説明（「議案が与える…」）のままだと、議題の LLM に渡す JSON スキーマに「議案」が残る
+  scores: scoresSchema
+    .extend({
+      impact: scoreValueSchema.describe(
+        "影響度（0-100）- 議題に関わる暮らしや地域・社会への影響について言及があるか"
+      ),
+    })
+    .describe(
+      "インタビューを「議題についての検討の参考資料」として評価したスコア"
+    ),
 });
 
 // クライアント表示用の型（scoresはユーザーには表示しない）
